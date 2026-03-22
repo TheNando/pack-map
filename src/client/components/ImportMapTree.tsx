@@ -5,6 +5,7 @@ import {
   filterResultEntries,
   filterTextAtom,
   formatFolderLabel,
+  formatPackageLabel,
   sortDirectionAtom,
   sortKeyAtom,
 } from "../lib/utils";
@@ -32,32 +33,43 @@ export function ImportMapTree({ result }: { result: AnalyzeResult }) {
       <UtilityTabs />
 
       <ul className="menu menu-xs rounded-box bg-base-200">
-        {resultEntries.map(([moduleName, members]) => (
-          <li key={moduleName}>
-            <details>
-              <EntrySummary
-                type="package"
-                className="font-medium"
-                entryName={moduleName}
-                label={formatFolderLabel(moduleName, members.length)}
-              />
-              <ul>
-                {members.map(([memberName, files]) => (
-                  <li key={`${moduleName}-${memberName}`}>
-                    <details>
-                      <EntrySummary
-                        type="folder"
-                        entryName={memberName}
-                        label={formatFolderLabel(memberName, files.length)}
-                      />
-                      <FileList files={files} />
-                    </details>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          </li>
-        ))}
+        {resultEntries.map(([moduleName, members]) => {
+          const packageFileCount = members.reduce(
+            (total, [, files]) => total + files.length,
+            0,
+          );
+
+          return (
+            <li key={moduleName}>
+              <details>
+                <EntrySummary
+                  type="package"
+                  className="font-medium"
+                  entryName={moduleName}
+                  label={formatPackageLabel(
+                    moduleName,
+                    members.length,
+                    packageFileCount,
+                  )}
+                />
+                <ul>
+                  {members.map(([memberName, files]) => (
+                    <li key={`${moduleName}-${memberName}`}>
+                      <details>
+                        <EntrySummary
+                          type="folder"
+                          entryName={memberName}
+                          label={formatFolderLabel(memberName, files.length)}
+                        />
+                        <FileList files={files} />
+                      </details>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

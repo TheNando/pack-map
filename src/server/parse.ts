@@ -1,18 +1,13 @@
-import { readFileSync } from "node:fs";
+import { getAppConfig } from "./utils";
 
-type AppConfig = {
-  packages?: string[];
-};
+async function getPackagesFromConfig() {
+  const appConfig = await getAppConfig();
 
-function getPackagesFromConfig() {
-  const configPath = new URL("../../config.json", import.meta.url);
-  const config = JSON.parse(readFileSync(configPath, "utf8")) as AppConfig;
-
-  if (!Array.isArray(config.packages) || config.packages.length === 0) {
+  if (!Array.isArray(appConfig.packages) || appConfig.packages.length === 0) {
     throw new Error("No tracked imports configured in config.json");
   }
 
-  return config.packages;
+  return appConfig.packages;
 }
 
 export type AnalyzeResult = Record<string, Record<string, string[]>>;
@@ -29,15 +24,22 @@ export function parseNamedImports(namedImports: string) {
     .filter((memberName) => memberName.length > 0);
 }
 
-export function mapImports(
+export async function mapImports(
   content: string,
   filename: string,
   importMap: AnalyzeResult = {},
 ) {
   let match;
 
+  const appConfig = await getAppConfig();
+  const hidePrefix = appConfig.hidePrefix || "";
+  const relativeFilename =
+    hidePrefix && filename.startsWith(hidePrefix)
+      ? filename.slice(hidePrefix.length)
+      : filename;
+
   while ((match = IMPORT_REGEX.exec(content)) !== null) {
-    const packages = getPackagesFromConfig();
+    const packages = await getPackagesFromConfig();
     const moduleName = match[3];
 
     if (!moduleName || !packages.includes(moduleName)) {
@@ -57,14 +59,14 @@ export function mapImports(
         if (!importMap[moduleName]![memberName]) {
           importMap[moduleName]![memberName] = [];
         }
-        importMap[moduleName]![memberName]!.push(filename);
+        importMap[moduleName]![memberName]!.push(relativeFilename);
       }
     } else if (namespaceImport) {
       const namespaceName = namespaceImport.trim();
       if (!importMap[moduleName]![namespaceName]) {
         importMap[moduleName]![namespaceName] = [];
       }
-      importMap[moduleName]![namespaceName]!.push(filename);
+      importMap[moduleName]![namespaceName]!.push(relativeFilename);
     }
   }
 

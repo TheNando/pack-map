@@ -5,6 +5,7 @@
   "exclude": [
     "/node_modules/"
   ],
+  "hidePrefix": "",
   "packages": [
     "@tanstack/react-query",
     "jotai",

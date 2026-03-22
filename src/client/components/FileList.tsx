@@ -1,4 +1,4 @@
-import { getUniqueSortedFiles, selectedEntryAtom } from "../lib/utils";
+import { getUniqueSortedFiles } from "../lib/utils";
 import { FileEntry } from "./FileEntry";
 
 /**

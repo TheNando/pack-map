@@ -1,10 +1,6 @@
 import { readdir } from "node:fs/promises";
 import { join, normalize } from "node:path";
-
-type AppConfig = {
-  src?: string[];
-  exclude?: string[];
-};
+import { getAppConfig } from "./utils";
 
 const isTypeScriptFile = (file: string) => {
   return file.endsWith(".ts") || file.endsWith(".tsx");
@@ -23,21 +19,21 @@ export function isExcludedFile(filePath: string, excludePatterns: string[]) {
 }
 
 async function getFileScanConfig() {
-  const configFile = Bun.file(new URL("../../config.json", import.meta.url));
-  const config = (await configFile.json()) as AppConfig;
+  const appConfig = await getAppConfig();
 
-  if (!Array.isArray(config.src) || config.src.length === 0) {
+  if (!Array.isArray(appConfig.src) || appConfig.src.length === 0) {
     throw new Error("No source directories configured in config.json");
   }
 
   return {
-    src: config.src,
-    exclude: Array.isArray(config.exclude) ? config.exclude : [],
+    src: appConfig.src,
+    exclude: Array.isArray(appConfig.exclude) ? appConfig.exclude : [],
+    hidePrefix: appConfig.hidePrefix || "",
   };
 }
 
 export async function getTypeScriptFiles() {
-  const { src: directories, exclude } = await getFileScanConfig();
+  const { src: directories, exclude, hidePrefix } = await getFileScanConfig();
 
   const fileGroups = await Promise.all(
     directories.map(async (directory) => {

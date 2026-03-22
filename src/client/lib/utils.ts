@@ -95,6 +95,14 @@ export function formatFolderLabel(name: string, entryCount: number) {
   return `${name} (${entryCount})`;
 }
 
+export function formatPackageLabel(
+  name: string,
+  folderCount: number,
+  fileCount: number,
+) {
+  return `${name} (${folderCount} | ${fileCount})`;
+}
+
 export function getUniqueSortedFiles(files: string[]) {
   return [...new Set(files)].sort((a, b) => a.localeCompare(b));
 }
