@@ -5,9 +5,6 @@ import bundledConfig from "../../config.json";
 export type AppConfig = {
   include?: string[];
   exclude?: string[];
-  src?: string[];
-  hidePrefix?: string;
-  packages?: string[];
 };
 
 const DEFAULT_INCLUDE = ["*.ts", "*.tsx"];
@@ -47,7 +44,3 @@ export const getAppConfig = async () => {
 
   return appConfig;
 };
-
-export function resetAppConfigForTests() {
-  appConfig = undefined;
-}
