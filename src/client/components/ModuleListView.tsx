@@ -56,20 +56,27 @@ function buildFileTree(modules: ModuleReference[]): TreeNode {
 interface TreeNodeComponentProps {
   node: TreeNode;
   level: number;
+  rootDir: string;
 }
 
-function TreeNodeComponent({ node, level }: TreeNodeComponentProps) {
-  const [isExpanded, setIsExpanded] = useState(level < 2);
+function TreeNodeComponent({ node, level, rootDir }: TreeNodeComponentProps) {
+  const [isExpanded, setIsExpanded] = useState(true);
 
   if (node.type === "file") {
+    const fileHref = `vscode://file/${rootDir}/${node.path}`;
+
     return (
-      <div
+      <a
+        href={fileHref}
+        title="Click to open in VS Code"
         className="flex items-center gap-2 px-3 py-1.5 hover:bg-accent/50 transition-colors cursor-pointer group"
         style={{ paddingLeft: `${level * 12 + 12}px` }}
       >
         <FileCode className="size-4 text-primary shrink-0" />
-        <span className="text-sm group-hover:text-primary">{node.name}</span>
-      </div>
+        <span className="text-sm group-hover:text-primary group-hover:underline">
+          {node.name}
+        </span>
+      </a>
     );
   }
 
@@ -95,7 +102,12 @@ function TreeNodeComponent({ node, level }: TreeNodeComponentProps) {
       {isExpanded && node.children && (
         <div>
           {node.children.map((child, idx) => (
-            <TreeNodeComponent key={idx} node={child} level={level + 1} />
+            <TreeNodeComponent
+              key={idx}
+              node={child}
+              level={level + 1}
+              rootDir={rootDir}
+            />
           ))}
         </div>
       )}
@@ -116,6 +128,7 @@ export function ModuleListView({
 }: ModuleListViewProps) {
   const { data, isLoading, error } = useAnalyzeResult();
   const [filter, setFilter] = useState("");
+  const rootDir = data?.result.meta.rootDir ?? "";
 
   const modules =
     data?.result.imports[sourceType][packageName]?.[importName] || [];
@@ -167,7 +180,12 @@ export function ModuleListView({
         fileTree.children.length > 0 ? (
           <div className="py-2">
             {fileTree.children.map((child, idx) => (
-              <TreeNodeComponent key={idx} node={child} level={0} />
+              <TreeNodeComponent
+                key={idx}
+                node={child}
+                level={0}
+                rootDir={rootDir}
+              />
             ))}
           </div>
         ) : null}
