@@ -1,14 +1,9 @@
 {
-  "src": [
-    "./src"
+  "include": [
+    "*.ts",
+    "*.tsx"
   ],
   "exclude": [
     "/node_modules/"
-  ],
-  "hidePrefix": "",
-  "packages": [
-    "@tanstack/react-query",
-    "jotai",
-    "react"
   ]
 }

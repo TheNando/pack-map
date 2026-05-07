@@ -3,16 +3,19 @@ import { Button } from "./ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { ModuleListView } from "./ModuleListView";
 import { ComponentGraphView } from "./ComponentGraphView";
+import type { ImportSourceType } from "../lib/types";
 
 interface ImportDetailPanelProps {
   packageName: string;
   importName: string;
+  sourceType: ImportSourceType;
   onClose: () => void;
 }
 
 export function ImportDetailPanel({
   packageName,
   importName,
+  sourceType,
   onClose,
 }: ImportDetailPanelProps) {
   return (
@@ -21,10 +24,13 @@ export function ImportDetailPanel({
         <div className="flex items-center gap-2">
           <FileCode className="size-5 text-primary" />
           <div>
-            <h3 className="font-semibold">
-              {importName}
-            </h3>
-            <p className="text-xs text-muted-foreground">{packageName}</p>
+            <h3 className="font-semibold">{importName}</h3>
+            <p className="text-xs text-muted-foreground flex items-center gap-2">
+              <span>{packageName}</span>
+              <span className="rounded-full border px-2 py-0.5 uppercase tracking-wide text-[10px]">
+                {sourceType}
+              </span>
+            </p>
           </div>
         </div>
         <Button variant="ghost" size="icon" onClick={onClose}>
@@ -46,14 +52,15 @@ export function ImportDetailPanel({
 
         <div className="flex-1 overflow-hidden pb-4">
           <TabsContent value="modules" className="h-full mt-0">
-            <ModuleListView packageName={packageName} importName={importName} />
+            <ModuleListView
+              sourceType={sourceType}
+              packageName={packageName}
+              importName={importName}
+            />
           </TabsContent>
 
           <TabsContent value="graph" className="h-full mt-0">
-            <ComponentGraphView
-              selectedPackage={packageName}
-              selectedImport={importName}
-            />
+            <ComponentGraphView selectedPackage={packageName} />
           </TabsContent>
         </div>
       </Tabs>

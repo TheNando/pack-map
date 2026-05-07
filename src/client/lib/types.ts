@@ -1,6 +1,11 @@
-export type AnalyzeResponse = { result: AnalyzeResult };
-
-export type AnalyzeResult = Record<string, Record<string, string[]>>;
+export type {
+  AnalyzeResponse,
+  AnalyzeResult,
+  ImportSourceType,
+  ModuleReference,
+  ModuleReferenceMap,
+  PackageImportSummary,
+} from "../../shared/analyze";
 
 export type FilteredMemberEntry = [string, string[]];
 

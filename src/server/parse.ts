@@ -1,72 +1,153 @@
-import { getAppConfig } from "./utils";
+import type {
+  ImportSourceType,
+  ModuleReference,
+  ModuleReferenceMap,
+} from "../shared/analyze";
+import type { ModuleScanCache, ScannedModule } from "./files";
+import { resolveInternalImport } from "./files";
 
-async function getPackagesFromConfig() {
-  const appConfig = await getAppConfig();
+export type AnalyzeImportMap = Record<ImportSourceType, ModuleReferenceMap>;
 
-  if (!Array.isArray(appConfig.packages) || appConfig.packages.length === 0) {
-    throw new Error("No tracked imports configured in config.json");
+const STATIC_IMPORT_REGEX =
+  /\bimport\s+(?:(?:type\s+)?([\s\S]*?)\s+from\s+)?["']([^"']+)["'];?/g;
+const DYNAMIC_IMPORT_REGEX = /\bimport\(\s*["']([^"']+)["']\s*\)/g;
+
+function addModuleReference(
+  importMap: ModuleReferenceMap,
+  moduleName: string,
+  importName: string,
+  moduleReference: ModuleReference,
+) {
+  if (!importMap[moduleName]) {
+    importMap[moduleName] = {};
   }
 
-  return appConfig.packages;
+  if (!importMap[moduleName]![importName]) {
+    importMap[moduleName]![importName] = [];
+  }
+
+  const existingEntries = importMap[moduleName]![importName]!;
+
+  if (!existingEntries.some((entry) => entry.path === moduleReference.path)) {
+    existingEntries.push(moduleReference);
+  }
 }
 
-export type AnalyzeResult = Record<string, Record<string, string[]>>;
+export function createEmptyImportMap(): AnalyzeImportMap {
+  return {
+    external: {},
+    internal: {},
+  };
+}
 
-const IMPORT_REGEX =
-  /import\s+(?:{([^}]+)}|(\*\s+as\s+\w+)|\w+)\s+from\s+['"]([^'"]+)['"]/g;
+export function parseImportClause(clause?: string | null) {
+  if (!clause || clause.trim().length === 0) {
+    return ["(side-effect)"];
+  }
 
-export function parseNamedImports(namedImports: string) {
-  return namedImports
+  const importNames = new Set<string>();
+  const namedImportMatch = clause.match(/\{([\s\S]*?)\}/);
+
+  if (namedImportMatch) {
+    const members = namedImportMatch[1]!
+      .split(",")
+      .map((member) => member.trim())
+      .filter(Boolean)
+      .map((member) => member.replace(/^type\s+/, ""))
+      .map((member) => member.split(/\s+as\s+/)[0]!.trim())
+      .filter(Boolean);
+
+    for (const member of members) {
+      importNames.add(member);
+    }
+  }
+
+  const remainingClause = clause.replace(/\{[\s\S]*?\}/, "");
+  const remainingParts = remainingClause
     .split(",")
-    .map((member) => member.trim())
-    .filter((member) => member.length > 0)
-    .map((member) => member.split(/\s+as\s+/)[0]!.trim())
-    .filter((memberName) => memberName.length > 0);
-}
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => part.replace(/^type\s+/, ""));
 
-export async function mapImports(
-  content: string,
-  filename: string,
-  importMap: AnalyzeResult = {},
-) {
-  let match;
-
-  const appConfig = await getAppConfig();
-  const hidePrefix = appConfig.hidePrefix || "";
-  const relativeFilename =
-    hidePrefix && filename.startsWith(hidePrefix)
-      ? filename.slice(hidePrefix.length)
-      : filename;
-
-  while ((match = IMPORT_REGEX.exec(content)) !== null) {
-    const packages = await getPackagesFromConfig();
-    const moduleName = match[3];
-
-    if (!moduleName || !packages.includes(moduleName)) {
+  for (const part of remainingParts) {
+    if (part.startsWith("* as ")) {
+      importNames.add("*");
       continue;
     }
 
-    if (!importMap[moduleName]) {
-      importMap[moduleName] = {};
+    importNames.add("default");
+  }
+
+  return importNames.size > 0 ? [...importNames] : ["default"];
+}
+
+export function extractImports(content: string) {
+  const imports: Array<{ source: string; names: string[] }> = [];
+
+  STATIC_IMPORT_REGEX.lastIndex = 0;
+  DYNAMIC_IMPORT_REGEX.lastIndex = 0;
+
+  let staticMatch: RegExpExecArray | null;
+
+  while ((staticMatch = STATIC_IMPORT_REGEX.exec(content)) !== null) {
+    const [, clause, source] = staticMatch;
+
+    if (!source) {
+      continue;
     }
 
-    const namedImports = match[1];
-    const namespaceImport = match[2];
+    imports.push({
+      source,
+      names: parseImportClause(clause),
+    });
+  }
 
-    if (namedImports) {
-      const members = parseNamedImports(namedImports);
-      for (const memberName of members) {
-        if (!importMap[moduleName]![memberName]) {
-          importMap[moduleName]![memberName] = [];
-        }
-        importMap[moduleName]![memberName]!.push(relativeFilename);
-      }
-    } else if (namespaceImport) {
-      const namespaceName = namespaceImport.trim();
-      if (!importMap[moduleName]![namespaceName]) {
-        importMap[moduleName]![namespaceName] = [];
-      }
-      importMap[moduleName]![namespaceName]!.push(relativeFilename);
+  let dynamicMatch: RegExpExecArray | null;
+
+  while ((dynamicMatch = DYNAMIC_IMPORT_REGEX.exec(content)) !== null) {
+    const [, source] = dynamicMatch;
+
+    if (!source) {
+      continue;
+    }
+
+    imports.push({
+      source,
+      names: ["(dynamic)"],
+    });
+  }
+
+  return imports;
+}
+
+export function mapImportsForModule(
+  content: string,
+  module: ScannedModule,
+  cache: ModuleScanCache,
+  importMap: AnalyzeImportMap = createEmptyImportMap(),
+) {
+  const moduleReference: ModuleReference = {
+    path: module.path,
+    folder: module.folder,
+    fileName: module.fileName,
+  };
+
+  for (const importedModule of extractImports(content)) {
+    const sourceType: ImportSourceType = importedModule.source.startsWith(".")
+      ? "internal"
+      : "external";
+    const moduleName =
+      sourceType === "internal"
+        ? resolveInternalImport(importedModule.source, module.path, cache)
+        : importedModule.source;
+
+    for (const importName of importedModule.names) {
+      addModuleReference(
+        importMap[sourceType],
+        moduleName,
+        importName,
+        moduleReference,
+      );
     }
   }
 

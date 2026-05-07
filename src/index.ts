@@ -1,28 +1,245 @@
+#!/usr/bin/env bun
+
+import { watch as watchFileSystem, type FSWatcher } from "node:fs";
 import { serve } from "bun";
 import client from "./client/index.html";
 import { analyze } from "./server/analyze";
+import {
+  getBrowserOpenCommand,
+  getCliHelpText,
+  parseCliArgs,
+} from "./server/cli";
+import { getModuleScanCache, getWatchDirectories } from "./server/files";
 
-const importMap = await analyze();
+type LiveClient = {
+  close(): void;
+  send(message: string): void;
+};
 
-const server = serve({
-  routes: {
-    // Serve index.html for all unmatched routes.
-    "/*": client,
+type ServerOptions = {
+  requestedPort?: number;
+};
 
-    "/api/analyze": {
-      async GET(req) {
-        return Response.json({ result: importMap });
-      },
-    },
-  },
+const cliOptions = parseCliArgs(process.argv.slice(2));
 
-  development: process.env.NODE_ENV !== "production" && {
-    // Enable browser hot reloading in development
-    hmr: true,
+if (cliOptions.help) {
+  console.log(getCliHelpText());
+  process.exit(0);
+}
 
-    // Echo console logs from the browser to the server
-    console: true,
-  },
+function isAddressInUse(error: unknown) {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "EADDRINUSE"
+  );
+}
+
+function openBrowser(url: string) {
+  Bun.spawn({
+    cmd: getBrowserOpenCommand(url),
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+}
+
+const executionDirectory = process.cwd();
+const liveClients = new Set<LiveClient>();
+let watchers: FSWatcher[] = [];
+let isRefreshing = false;
+let refreshQueued = false;
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+console.log(`🔎 Scanning project from ${executionDirectory}`);
+
+let analysisResult = await analyze(executionDirectory, undefined, {
+  watchEnabled: cliOptions.watch,
 });
 
-console.log(`🚀 Server running at ${server.url}`);
+function broadcastRefresh() {
+  const refreshMessage = JSON.stringify({
+    type: "analysis-refresh",
+    rootDir: analysisResult.meta.rootDir,
+    updatedAt: analysisResult.meta.updatedAt,
+  });
+
+  for (const client of liveClients) {
+    client.send(refreshMessage);
+  }
+}
+
+function closeLiveClients() {
+  for (const client of liveClients) {
+    client.close();
+  }
+
+  liveClients.clear();
+}
+
+function closeWatchers() {
+  for (const watcher of watchers) {
+    watcher.close();
+  }
+
+  watchers = [];
+}
+
+async function rebuildWatchers() {
+  closeWatchers();
+
+  const cache = await getModuleScanCache(executionDirectory);
+  const directories = getWatchDirectories(executionDirectory, cache);
+
+  watchers = directories.map((directory) =>
+    watchFileSystem(directory, () => {
+      queueRefresh(`filesystem change in ${directory}`);
+    }),
+  );
+}
+
+async function refreshAnalysis(reason: string) {
+  if (isRefreshing) {
+    refreshQueued = true;
+    return;
+  }
+
+  isRefreshing = true;
+
+  try {
+    console.log(`🔄 Re-scanning project after ${reason}`);
+    analysisResult = await analyze(executionDirectory, undefined, {
+      watchEnabled: cliOptions.watch,
+    });
+    console.log(`✅ Analysis refreshed at ${analysisResult.meta.updatedAt}`);
+    broadcastRefresh();
+
+    if (cliOptions.watch) {
+      await rebuildWatchers();
+    }
+  } catch (error) {
+    console.error("❌ Failed to refresh analysis", error);
+  } finally {
+    isRefreshing = false;
+
+    if (refreshQueued) {
+      refreshQueued = false;
+      queueRefresh("queued filesystem changes");
+    }
+  }
+}
+
+function queueRefresh(reason: string) {
+  if (refreshTimer) {
+    clearTimeout(refreshTimer);
+  }
+
+  refreshTimer = setTimeout(() => {
+    refreshTimer = undefined;
+    void refreshAnalysis(reason);
+  }, 200);
+}
+
+function startServer(options: ServerOptions) {
+  const requestedPort =
+    options.requestedPort ?? Number(process.env.PORT ?? 3000);
+  const allowPortFallback =
+    options.requestedPort === undefined && process.env.PORT === undefined;
+
+  for (let offset = 0; offset < 10; offset++) {
+    const port = requestedPort + offset;
+
+    try {
+      return serve({
+        port,
+        routes: {
+          "/api/analyze": {
+            async GET() {
+              return Response.json({ result: analysisResult });
+            },
+          },
+
+          // Serve index.html for all unmatched routes.
+          "/*": client,
+        },
+
+        fetch(req, server) {
+          const url = new URL(req.url);
+
+          if (url.pathname === "/api/analyze/events") {
+            if (server.upgrade(req)) {
+              return;
+            }
+
+            return new Response("WebSocket upgrade failed", { status: 400 });
+          }
+
+          return new Response("Not found", { status: 404 });
+        },
+
+        websocket: {
+          open(ws) {
+            liveClients.add(ws);
+            ws.send(
+              JSON.stringify({
+                type: "connected",
+                updatedAt: analysisResult.meta.updatedAt,
+                watchEnabled: analysisResult.meta.watchEnabled,
+              }),
+            );
+          },
+          close(ws) {
+            liveClients.delete(ws);
+          },
+        },
+
+        development: process.env.NODE_ENV !== "production" && {
+          // Enable browser hot reloading in development
+          hmr: true,
+
+          // Echo console logs from the browser to the server
+          console: true,
+        },
+      });
+    } catch (error) {
+      if (!allowPortFallback || !isAddressInUse(error) || offset === 9) {
+        throw error;
+      }
+
+      console.warn(`⚠️ Port ${port} is in use, retrying on ${port + 1}`);
+    }
+  }
+
+  throw new Error("Unable to find an available port.");
+}
+
+console.log(
+  `📦 Cached ${analysisResult.fileStructure.moduleCount} modules across ${analysisResult.fileStructure.folderCount} folders`,
+);
+console.log(`🧭 Indexed ${analysisResult.packages.length} import groups`);
+
+const server = startServer({ requestedPort: cliOptions.port });
+
+console.log(`🚀 Pack Map running at ${server.url}`);
+
+if (cliOptions.open) {
+  openBrowser(server.url.href);
+}
+
+if (cliOptions.watch) {
+  await rebuildWatchers();
+  console.log("👀 Watch mode enabled");
+}
+
+process.on("SIGINT", () => {
+  closeLiveClients();
+  closeWatchers();
+  process.exit(0);
+});
+
+process.on("SIGTERM", () => {
+  closeLiveClients();
+  closeWatchers();
+  process.exit(0);
+});

@@ -1,81 +1,36 @@
-import { useState } from "react";
-import { ChevronDown, ChevronRight, Package, ArrowUpDown, Download, FileCode } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Package,
+  ArrowUpDown,
+  Download,
+  FileCode,
+} from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { cn } from "./ui/utils";
-
-interface ImportItem {
-  name: string;
-  count: number;
-}
-
-interface PackageImport {
-  name: string;
-  totalCount: number;
-  totalModules: number;
-  imports: ImportItem[];
-}
-
-const mockPackages: PackageImport[] = [
-  {
-    name: "@mui/material",
-    totalCount: 14,
-    totalModules: 247,
-    imports: [
-      { name: "Accordion", count: 12 },
-      { name: "Alert", count: 54 },
-      { name: "Box", count: 203 },
-      { name: "Button", count: 187 },
-      { name: "Chip", count: 89 },
-      { name: "Dialog", count: 28 },
-      { name: "DialogActions", count: 24 },
-      { name: "DialogContent", count: 26 },
-      { name: "DialogTitle", count: 27 },
-      { name: "Drawer", count: 15 },
-      { name: "IconButton", count: 142 },
-      { name: "TextField", count: 98 },
-      { name: "Tooltip", count: 76 },
-      { name: "Typography", count: 168 },
-    ],
-  },
-  {
-    name: "@radix-ui/react-accordion",
-    totalCount: 4,
-    totalModules: 11,
-    imports: [
-      { name: "Accordion", count: 4 },
-      { name: "AccordionItem", count: 3 },
-      { name: "AccordionTrigger", count: 2 },
-      { name: "AccordionContent", count: 2 },
-    ],
-  },
-  {
-    name: "lucide-react",
-    totalCount: 7,
-    totalModules: 88,
-    imports: [
-      { name: "ChevronDown", count: 23 },
-      { name: "ChevronRight", count: 18 },
-      { name: "Search", count: 12 },
-      { name: "X", count: 15 },
-      { name: "Menu", count: 8 },
-      { name: "Settings", count: 6 },
-      { name: "User", count: 6 },
-    ],
-  },
-];
+import { useAnalyzeResult } from "../lib/api";
+import type { ImportSourceType } from "../lib/types";
 
 interface PackageListViewProps {
-  onSelectImport?: (packageName: string, importName: string) => void;
+  onSelectImport?: (
+    packageName: string,
+    importName: string,
+    sourceType: ImportSourceType,
+  ) => void;
 }
 
 export function PackageListView({ onSelectImport }: PackageListViewProps) {
+  const { data, isLoading, error } = useAnalyzeResult();
   const [sortBy, setSortBy] = useState<"name" | "count">("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
   const [filter, setFilter] = useState("");
   const [expandedPackages, setExpandedPackages] = useState<Set<string>>(
-    new Set()
+    new Set(),
   );
+
+  const packages = data?.result.packages ?? [];
 
   const togglePackage = (packageName: string) => {
     const newExpanded = new Set(expandedPackages);
@@ -87,30 +42,34 @@ export function PackageListView({ onSelectImport }: PackageListViewProps) {
     setExpandedPackages(newExpanded);
   };
 
-  const sortedAndFilteredPackages = mockPackages
-    .map((pkg) => ({
-      ...pkg,
-      imports: pkg.imports
-        .filter(
-          (imp) =>
-            pkg.name.toLowerCase().includes(filter.toLowerCase()) ||
-            imp.name.toLowerCase().includes(filter.toLowerCase())
-        )
-        .sort((a, b) => {
-          let comparison = 0;
-          if (sortBy === "name") {
-            comparison = a.name.localeCompare(b.name);
-          } else {
-            comparison = a.count - b.count;
-          }
-          return sortOrder === "asc" ? comparison : -comparison;
-        }),
-    }))
-    .filter((pkg) => pkg.imports.length > 0);
+  const sortedAndFilteredPackages = useMemo(
+    () =>
+      packages
+        .map((pkg) => ({
+          ...pkg,
+          imports: pkg.imports
+            .filter(
+              (imp) =>
+                pkg.name.toLowerCase().includes(filter.toLowerCase()) ||
+                pkg.type.toLowerCase().includes(filter.toLowerCase()) ||
+                imp.name.toLowerCase().includes(filter.toLowerCase()),
+            )
+            .sort((a, b) => {
+              const comparison =
+                sortBy === "name"
+                  ? a.name.localeCompare(b.name)
+                  : a.count - b.count;
+
+              return sortOrder === "asc" ? comparison : -comparison;
+            }),
+        }))
+        .filter((pkg) => pkg.imports.length > 0),
+    [filter, packages, sortBy, sortOrder],
+  );
 
   return (
-    <div className="flex flex-col gap-4 h-full">
-      <div className="flex flex-col gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <div className="shrink-0 flex flex-col gap-3">
         <div className="flex items-center gap-2">
           <span className="text-sm text-muted-foreground">Sort By</span>
           <div className="flex gap-1 bg-muted rounded-lg p-0.5">
@@ -120,7 +79,7 @@ export function PackageListView({ onSelectImport }: PackageListViewProps) {
                 "px-3 py-1 text-sm rounded-md transition-colors",
                 sortBy === "name"
                   ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               Name
@@ -131,7 +90,7 @@ export function PackageListView({ onSelectImport }: PackageListViewProps) {
                 "px-3 py-1 text-sm rounded-md transition-colors",
                 sortBy === "count"
                   ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               Count
@@ -150,7 +109,7 @@ export function PackageListView({ onSelectImport }: PackageListViewProps) {
         <div className="flex flex-col gap-2">
           <span className="text-sm text-muted-foreground">Filter</span>
           <Input
-            placeholder="Filter by package, number, or file"
+            placeholder="Filter by package, type, or import"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             className="h-8"
@@ -161,54 +120,86 @@ export function PackageListView({ onSelectImport }: PackageListViewProps) {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-2">
-        {sortedAndFilteredPackages.map((pkg) => (
-          <div key={pkg.name} className="border rounded-lg overflow-hidden">
-            <button
-              onClick={() => togglePackage(pkg.name)}
-              className="w-full flex items-center gap-2 px-3 py-2 hover:bg-accent transition-colors text-left"
-            >
-              {expandedPackages.has(pkg.name) ? (
-                <ChevronDown className="size-4 text-muted-foreground shrink-0" />
-              ) : (
-                <ChevronRight className="size-4 text-muted-foreground shrink-0" />
-              )}
-              <Package className="size-4 text-muted-foreground shrink-0" />
-              <span className="flex-1 text-sm">{pkg.name}</span>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <div className="flex items-center gap-1">
-                  <Download className="size-3" />
-                  <span>{pkg.totalCount}</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <FileCode className="size-3" />
-                  <span>{pkg.totalModules}</span>
-                </div>
-              </div>
-            </button>
-
-            {expandedPackages.has(pkg.name) && (
-              <div className="border-t bg-muted/30">
-                <div className="divide-y">
-                  {pkg.imports.map((imp) => (
-                    <button
-                      key={imp.name}
-                      onClick={() => onSelectImport?.(pkg.name, imp.name)}
-                      className="w-full flex items-center gap-2 px-3 py-2 pl-10 hover:bg-accent/50 transition-colors text-left group"
-                    >
-                      <span className="flex-1 text-sm group-hover:text-primary group-hover:underline">
-                        {imp.name}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        ({imp.count})
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+        {isLoading ? (
+          <div className="flex h-32 items-center justify-center rounded-lg border text-sm text-muted-foreground">
+            Scanning modules...
           </div>
-        ))}
+        ) : null}
+
+        {error ? (
+          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+            {error instanceof Error
+              ? error.message
+              : "Failed to load analysis."}
+          </div>
+        ) : null}
+
+        {!isLoading && !error && sortedAndFilteredPackages.length === 0 ? (
+          <div className="flex h-32 items-center justify-center rounded-lg border text-sm text-muted-foreground">
+            No imports found for the current filter.
+          </div>
+        ) : null}
+
+        {!isLoading && !error
+          ? sortedAndFilteredPackages.map((pkg) => (
+              <div
+                key={`${pkg.type}:${pkg.name}`}
+                className="border rounded-lg overflow-hidden"
+              >
+                <button
+                  onClick={() => togglePackage(`${pkg.type}:${pkg.name}`)}
+                  className="w-full flex items-center gap-2 px-3 py-2 hover:bg-accent transition-colors text-left"
+                >
+                  {expandedPackages.has(`${pkg.type}:${pkg.name}`) ? (
+                    <ChevronDown className="size-4 text-muted-foreground shrink-0" />
+                  ) : (
+                    <ChevronRight className="size-4 text-muted-foreground shrink-0" />
+                  )}
+                  <Package className="size-4 text-muted-foreground shrink-0" />
+                  <div className="flex flex-1 items-center gap-2 min-w-0">
+                    <span className="text-sm truncate">{pkg.name}</span>
+                    <span className="rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                      {pkg.type}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <div className="flex items-center gap-1">
+                      <Download className="size-3" />
+                      <span>{pkg.totalCount}</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <FileCode className="size-3" />
+                      <span>{pkg.totalModules}</span>
+                    </div>
+                  </div>
+                </button>
+
+                {expandedPackages.has(`${pkg.type}:${pkg.name}`) ? (
+                  <div className="border-t bg-muted/30">
+                    <div className="divide-y">
+                      {pkg.imports.map((imp) => (
+                        <button
+                          key={imp.name}
+                          onClick={() =>
+                            onSelectImport?.(pkg.name, imp.name, pkg.type)
+                          }
+                          className="w-full flex items-center gap-2 px-3 py-2 pl-10 hover:bg-accent/50 transition-colors text-left group"
+                        >
+                          <span className="flex-1 text-sm group-hover:text-primary group-hover:underline">
+                            {imp.name}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            ({imp.count})
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+            ))
+          : null}
       </div>
     </div>
   );

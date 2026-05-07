@@ -1,14 +1,13 @@
-import { useCallback, useMemo } from "react";
+import { useCallback } from "react";
 import ReactFlow, {
   Background,
   Controls,
-  Edge,
-  Node,
   ConnectionLineType,
   MarkerType,
 } from "reactflow";
+import type { Edge, Node } from "reactflow";
 import "reactflow/dist/style.css";
-import { FileCode, Package } from "lucide-react";
+import { Package } from "lucide-react";
 
 interface GraphData {
   nodes: Node[];
@@ -16,25 +15,28 @@ interface GraphData {
 }
 
 const componentNodeStyle = {
-  background: "hsl(var(--primary) / 0.1)",
-  border: "1px solid hsl(var(--primary))",
+  background: "color-mix(in oklab, var(--primary) 12%, transparent)",
+  border: "1px solid var(--primary)",
   borderRadius: "8px",
   padding: "12px 16px",
-  color: "hsl(var(--foreground))",
+  color: "var(--foreground)",
   fontSize: "13px",
   width: 200,
 };
 
 const packageNodeStyle = {
-  background: "hsl(var(--destructive) / 0.1)",
-  border: "2px solid hsl(var(--destructive))",
+  background: "color-mix(in oklab, var(--destructive) 12%, transparent)",
+  border: "2px solid var(--destructive)",
   borderRadius: "8px",
   padding: "12px 16px",
-  color: "hsl(var(--foreground))",
+  color: "var(--foreground)",
   fontSize: "13px",
   fontWeight: 600,
   width: 200,
 };
+
+const componentEdgeStyle = { stroke: "var(--primary)" };
+const packageEdgeStyle = { stroke: "var(--destructive)", strokeWidth: 2 };
 
 const mockGraphData: Record<string, GraphData> = {
   "@mui/material": {
@@ -109,7 +111,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "app-digraphsearchbar",
@@ -119,7 +121,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "app-sidebar",
@@ -129,7 +131,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "datatable-tableheader",
@@ -139,7 +141,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "datatable-tablebody",
@@ -149,7 +151,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "tableheader-mui",
@@ -158,7 +160,7 @@ const mockGraphData: Record<string, GraphData> = {
         label: "imports",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--destructive))", strokeWidth: 2 },
+        style: packageEdgeStyle,
       },
       {
         id: "tablebody-mui",
@@ -167,7 +169,7 @@ const mockGraphData: Record<string, GraphData> = {
         label: "imports",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--destructive))", strokeWidth: 2 },
+        style: packageEdgeStyle,
       },
       {
         id: "digraphsearchbar-searchinput",
@@ -177,7 +179,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "searchinput-mui",
@@ -186,7 +188,7 @@ const mockGraphData: Record<string, GraphData> = {
         label: "imports",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--destructive))", strokeWidth: 2 },
+        style: packageEdgeStyle,
       },
       {
         id: "sidebar-mui",
@@ -195,7 +197,7 @@ const mockGraphData: Record<string, GraphData> = {
         label: "imports",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--destructive))", strokeWidth: 2 },
+        style: packageEdgeStyle,
       },
     ],
   },
@@ -247,7 +249,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "accordion-radix",
@@ -256,7 +258,7 @@ const mockGraphData: Record<string, GraphData> = {
         label: "imports",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--destructive))", strokeWidth: 2 },
+        style: packageEdgeStyle,
       },
       {
         id: "app-sidebar",
@@ -266,7 +268,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "sidebar-accordionitem",
@@ -276,7 +278,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "accordionitem-radix",
@@ -285,7 +287,7 @@ const mockGraphData: Record<string, GraphData> = {
         label: "imports",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--destructive))", strokeWidth: 2 },
+        style: packageEdgeStyle,
       },
     ],
   },
@@ -349,7 +351,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "app-button",
@@ -359,7 +361,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "app-input",
@@ -369,7 +371,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "header-navigation",
@@ -379,7 +381,7 @@ const mockGraphData: Record<string, GraphData> = {
         type: "smoothstep",
         animated: true,
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--primary))" },
+        style: componentEdgeStyle,
       },
       {
         id: "navigation-lucide",
@@ -388,7 +390,7 @@ const mockGraphData: Record<string, GraphData> = {
         label: "imports",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--destructive))", strokeWidth: 2 },
+        style: packageEdgeStyle,
       },
       {
         id: "button-lucide",
@@ -397,7 +399,7 @@ const mockGraphData: Record<string, GraphData> = {
         label: "imports",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--destructive))", strokeWidth: 2 },
+        style: packageEdgeStyle,
       },
       {
         id: "input-lucide",
@@ -406,7 +408,7 @@ const mockGraphData: Record<string, GraphData> = {
         label: "imports",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "hsl(var(--destructive))", strokeWidth: 2 },
+        style: packageEdgeStyle,
       },
     ],
   },
@@ -414,12 +416,10 @@ const mockGraphData: Record<string, GraphData> = {
 
 interface ComponentGraphViewProps {
   selectedPackage: string;
-  selectedImport: string;
 }
 
 export function ComponentGraphView({
   selectedPackage,
-  selectedImport,
 }: ComponentGraphViewProps) {
   const graphData = mockGraphData[selectedPackage];
 

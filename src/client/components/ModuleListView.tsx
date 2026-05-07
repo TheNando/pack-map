@@ -1,112 +1,14 @@
-import { FileCode, Folder, FolderOpen, ChevronRight, ChevronDown } from "lucide-react";
+import {
+  FileCode,
+  Folder,
+  FolderOpen,
+  ChevronRight,
+  ChevronDown,
+} from "lucide-react";
 import { Input } from "./ui/input";
-import { useState } from "react";
-import { cn } from "./ui/utils";
-
-interface Module {
-  path: string;
-  folder: string;
-  fileName: string;
-}
-
-const mockModules: Record<string, Record<string, Module[]>> = {
-  "@mui/material": {
-    Alert: [
-      {
-        path: "src/app/components/notifications/AlertBanner.tsx",
-        folder: "src/app/components/notifications",
-        fileName: "AlertBanner.tsx",
-      },
-      {
-        path: "src/app/components/notifications/ErrorAlert.tsx",
-        folder: "src/app/components/notifications",
-        fileName: "ErrorAlert.tsx",
-      },
-      {
-        path: "src/app/components/notifications/SuccessAlert.tsx",
-        folder: "src/app/components/notifications",
-        fileName: "SuccessAlert.tsx",
-      },
-      {
-        path: "src/app/features/auth/LoginAlert.tsx",
-        folder: "src/app/features/auth",
-        fileName: "LoginAlert.tsx",
-      },
-    ],
-    Dialog: [
-      {
-        path: "src/app/components/modals/ConfirmDialog.tsx",
-        folder: "src/app/components/modals",
-        fileName: "ConfirmDialog.tsx",
-      },
-      {
-        path: "src/app/components/modals/SettingsDialog.tsx",
-        folder: "src/app/components/modals",
-        fileName: "SettingsDialog.tsx",
-      },
-      {
-        path: "src/app/features/user/ProfileDialog.tsx",
-        folder: "src/app/features/user",
-        fileName: "ProfileDialog.tsx",
-      },
-    ],
-    Button: [
-      {
-        path: "src/app/components/ui/PrimaryButton.tsx",
-        folder: "src/app/components/ui",
-        fileName: "PrimaryButton.tsx",
-      },
-      {
-        path: "src/app/components/ui/SecondaryButton.tsx",
-        folder: "src/app/components/ui",
-        fileName: "SecondaryButton.tsx",
-      },
-      {
-        path: "src/app/components/layout/Header.tsx",
-        folder: "src/app/components/layout",
-        fileName: "Header.tsx",
-      },
-      {
-        path: "src/app/components/layout/Footer.tsx",
-        folder: "src/app/components/layout",
-        fileName: "Footer.tsx",
-      },
-    ],
-  },
-  "@radix-ui/react-accordion": {
-    Accordion: [
-      {
-        path: "src/app/components/ui/accordion.tsx",
-        folder: "src/app/components/ui",
-        fileName: "accordion.tsx",
-      },
-      {
-        path: "src/app/features/faq/FAQSection.tsx",
-        folder: "src/app/features/faq",
-        fileName: "FAQSection.tsx",
-      },
-    ],
-  },
-  "lucide-react": {
-    ChevronDown: [
-      {
-        path: "src/app/components/ui/dropdown.tsx",
-        folder: "src/app/components/ui",
-        fileName: "dropdown.tsx",
-      },
-      {
-        path: "src/app/components/ui/select.tsx",
-        folder: "src/app/components/ui",
-        fileName: "select.tsx",
-      },
-      {
-        path: "src/app/components/navigation/Menu.tsx",
-        folder: "src/app/components/navigation",
-        fileName: "Menu.tsx",
-      },
-    ],
-  },
-};
+import { useMemo, useState } from "react";
+import { useAnalyzeResult } from "../lib/api";
+import type { ImportSourceType, ModuleReference } from "../lib/types";
 
 interface TreeNode {
   name: string;
@@ -115,15 +17,15 @@ interface TreeNode {
   children?: TreeNode[];
 }
 
-function buildFileTree(modules: Module[]): TreeNode {
-  const root: TreeNode = { name: "src", type: "folder", path: "src", children: [] };
+function buildFileTree(modules: ModuleReference[]): TreeNode {
+  const root: TreeNode = { name: ".", type: "folder", path: "", children: [] };
 
   modules.forEach((module) => {
-    const parts = module.path.split("/");
+    const parts = module.path.split("/").filter(Boolean);
     let currentNode = root;
 
-    for (let i = 1; i < parts.length; i++) {
-      const part = parts[i];
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i]!;
       const isFile = i === parts.length - 1;
       const path = parts.slice(0, i + 1).join("/");
 
@@ -131,7 +33,8 @@ function buildFileTree(modules: Module[]): TreeNode {
         currentNode.children = [];
       }
 
-      let existingNode = currentNode.children.find((child) => child.name === part);
+      let existingNode =
+        currentNode.children.find((child) => child.name === part) ?? null;
 
       if (!existingNode) {
         existingNode = {
@@ -201,16 +104,27 @@ function TreeNodeComponent({ node, level }: TreeNodeComponentProps) {
 }
 
 interface ModuleListViewProps {
+  sourceType: ImportSourceType;
   packageName: string;
   importName: string;
 }
 
-export function ModuleListView({ packageName, importName }: ModuleListViewProps) {
+export function ModuleListView({
+  sourceType,
+  packageName,
+  importName,
+}: ModuleListViewProps) {
+  const { data, isLoading, error } = useAnalyzeResult();
   const [filter, setFilter] = useState("");
 
-  const modules = mockModules[packageName]?.[importName] || [];
-  const filteredModules = modules.filter((module) =>
-    module.path.toLowerCase().includes(filter.toLowerCase())
+  const modules =
+    data?.result.imports[sourceType][packageName]?.[importName] || [];
+  const filteredModules = useMemo(
+    () =>
+      modules.filter((module) =>
+        module.path.toLowerCase().includes(filter.toLowerCase()),
+      ),
+    [filter, modules],
   );
 
   const fileTree = buildFileTree(filteredModules);
@@ -220,7 +134,8 @@ export function ModuleListView({ packageName, importName }: ModuleListViewProps)
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium">
-            {filteredModules.length} module{filteredModules.length !== 1 ? "s" : ""}
+            {filteredModules.length} module
+            {filteredModules.length !== 1 ? "s" : ""}
           </span>
         </div>
         <Input
@@ -232,17 +147,38 @@ export function ModuleListView({ packageName, importName }: ModuleListViewProps)
       </div>
 
       <div className="flex-1 overflow-y-auto border rounded-lg bg-muted/20">
-        {fileTree.children && fileTree.children.length > 0 ? (
+        {isLoading ? (
+          <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
+            Loading modules...
+          </div>
+        ) : null}
+
+        {error ? (
+          <div className="flex items-center justify-center h-32 text-destructive text-sm px-4 text-center">
+            {error instanceof Error
+              ? error.message
+              : "Failed to load module details."}
+          </div>
+        ) : null}
+
+        {!isLoading &&
+        !error &&
+        fileTree.children &&
+        fileTree.children.length > 0 ? (
           <div className="py-2">
             {fileTree.children.map((child, idx) => (
               <TreeNodeComponent key={idx} node={child} level={0} />
             ))}
           </div>
-        ) : (
+        ) : null}
+
+        {!isLoading &&
+        !error &&
+        (!fileTree.children || fileTree.children.length === 0) ? (
           <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
             No modules found
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   );
