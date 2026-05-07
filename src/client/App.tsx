@@ -16,17 +16,26 @@ import { ImportDetailPanel } from "./components/ImportDetailPanel";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { Button } from "./components/ui/button";
 import { cn } from "./components/ui/utils";
-import type { ImportSourceType } from "./lib/types";
+import type { ImportSourceType, PackageImportSummary } from "./lib/types";
 import {
   AnalyzeProvider,
   useAnalyzeResult,
   type LiveConnectionStatus,
 } from "./lib/api";
 import {
+  buildImportMapCsv,
+  buildPackageViewCsv,
+  downloadCsvFile,
+  hasImportMapData,
+} from "./lib/export";
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "./components/ui/dropdown-menu";
 
@@ -62,7 +71,7 @@ function getConnectionLabel(
   }
 }
 
-function AnalyzeStatusCard() {
+function AnalyzeStatusBar() {
   const { data, isFetching, isLoading, liveConnectionStatus } =
     useAnalyzeResult();
 
@@ -74,6 +83,11 @@ function AnalyzeStatusCard() {
   const lastUpdatedLabel = formatUpdatedAt(data?.result.meta.updatedAt);
   const rootDirLabel = data?.result.meta.rootDir ?? "Scanning current folder…";
   const moduleCount = data?.result.fileStructure.moduleCount ?? 0;
+  const activityLabel = isLoading
+    ? "Scanning…"
+    : isFetching
+      ? "Refreshing…"
+      : "Idle";
 
   const connectionTone = useMemo(() => {
     if (!watchEnabled) {
@@ -93,41 +107,49 @@ function AnalyzeStatusCard() {
   }, [liveConnectionStatus, watchEnabled]);
 
   return (
-    <div className="mb-4 space-y-2 rounded-xl border bg-muted/30 px-4 py-3">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn("size-2 shrink-0 rounded-full", connectionTone)}
-          />
-          <span className="truncate text-sm font-medium">
-            {connectionLabel}
-          </span>
+    <div className="group relative z-20 shrink-0">
+      {/* Status Pop-over */}
+      <div className="bg-background pointer-events-none absolute inset-x-0 bottom-full translate-y-2 border-y opacity-0 transition-[opacity,transform] duration-150 ease-out group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="grid gap-2 px-4 py-3 text-xs text-muted-foreground">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className={cn("size-2 shrink-0 rounded-full", connectionTone)}
+              />
+              <span className="truncate text-sm font-medium text-foreground">
+                {connectionLabel}
+              </span>
+            </div>
+
+            {watchEnabled ? (
+              liveConnectionStatus === "connected" ? (
+                <Wifi className="size-4 shrink-0 text-chart-2" />
+              ) : (
+                <WifiOff className="size-4 shrink-0 text-muted-foreground" />
+              )
+            ) : null}
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="truncate">{rootDirLabel}</span>
+            <span className="shrink-0">{moduleCount} modules</span>
+          </div>
         </div>
-
-        {watchEnabled ? (
-          liveConnectionStatus === "connected" ? (
-            <Wifi className="size-4 shrink-0 text-chart-2" />
-          ) : (
-            <WifiOff className="size-4 shrink-0 text-muted-foreground" />
-          )
-        ) : null}
       </div>
 
-      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-        <span className="truncate">{rootDirLabel}</span>
-        <span>{moduleCount} modules</span>
-      </div>
-
-      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-        <span>Last updated {lastUpdatedLabel}</span>
-        <span className="inline-flex items-center gap-1.5">
+      {/* Status Bar */}
+      <div className="bg-accent/40 flex h-11 items-center justify-between gap-3 px-4 text-xs">
+        <span className="truncate text-muted-foreground">
+          Last updated {lastUpdatedLabel}
+        </span>
+        <span className="inline-flex shrink-0 items-center gap-1.5 font-medium text-foreground">
           <RefreshCw
             className={cn(
               "size-3.5",
               (isLoading || isFetching) && "animate-spin text-primary",
             )}
           />
-          {isLoading ? "Scanning…" : isFetching ? "Refreshing…" : "Idle"}
+          {activityLabel}
         </span>
       </div>
     </div>
@@ -140,52 +162,100 @@ function AppContent() {
     importName: string;
     sourceType: ImportSourceType;
   } | null>(null);
+  const [visiblePackages, setVisiblePackages] = useState<
+    PackageImportSummary[]
+  >([]);
+  const { data } = useAnalyzeResult();
   const { theme, setTheme } = useTheme();
+  const analyzeResult = data?.result;
+  const canExportAll = analyzeResult
+    ? hasImportMapData(analyzeResult.imports)
+    : false;
+  const canExportCurrentView = visiblePackages.length > 0;
+  const canExport = canExportAll || canExportCurrentView;
+
+  const handleExportAll = () => {
+    if (!analyzeResult || !canExportAll) {
+      return;
+    }
+
+    downloadCsvFile(buildImportMapCsv(analyzeResult.imports), "import-map.csv");
+  };
+
+  const handleExportCurrentView = () => {
+    if (!canExportCurrentView) {
+      return;
+    }
+
+    downloadCsvFile(
+      buildPackageViewCsv(visiblePackages),
+      "import-map-current-view.csv",
+    );
+  };
 
   return (
     <div className="w-dvw h-dvh flex overflow-hidden bg-background">
-      <div className="flex min-h-0 w-full max-w-md flex-col border-r p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="size-12 rounded-full bg-primary/10 flex items-center justify-center">
-            <Package className="size-6 text-primary" />
+      <div className="relative flex min-h-0 w-full max-w-md flex-col border-r overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col px-6 pt-6">
+          <div className="mb-6 flex items-center gap-3">
+            <div className="flex size-12 items-center justify-center rounded-full bg-primary/10">
+              <Package className="size-6 text-primary" />
+            </div>
+            <h1 className="flex-1 text-2xl font-semibold">Pack Map</h1>
+
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon">
+                  <Menu className="size-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                >
+                  {theme === "dark" ? <Sun /> : <Moon />}
+                  {theme === "dark" ? "Light Mode" : "Dark Mode"}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled>
+                  <Settings />
+                  Settings
+                </DropdownMenuItem>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger disabled={!canExport}>
+                    <Download />
+                    Export
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuItem
+                      disabled={!canExportAll}
+                      onClick={handleExportAll}
+                    >
+                      All loaded data
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!canExportCurrentView}
+                      onClick={handleExportCurrentView}
+                    >
+                      Current view
+                    </DropdownMenuItem>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          <h1 className="text-2xl font-semibold flex-1">Pack Map</h1>
 
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon">
-                <Menu className="size-5" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-              >
-                {theme === "dark" ? <Sun /> : <Moon />}
-                {theme === "dark" ? "Light Mode" : "Dark Mode"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem>
-                <Settings />
-                Settings
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <Download />
-                Export
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="flex min-h-0 flex-1 flex-col">
+            <PackageListView
+              onVisiblePackagesChange={setVisiblePackages}
+              onSelectImport={(packageName, importName, sourceType) =>
+                setSelectedImport({ packageName, importName, sourceType })
+              }
+            />
+          </div>
         </div>
 
-        <AnalyzeStatusCard />
-
-        <div className="flex-1 flex flex-col min-h-0">
-          <PackageListView
-            onSelectImport={(packageName, importName, sourceType) =>
-              setSelectedImport({ packageName, importName, sourceType })
-            }
-          />
-        </div>
+        <AnalyzeStatusBar />
       </div>
 
       {selectedImport && (

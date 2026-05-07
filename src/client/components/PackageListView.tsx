@@ -14,7 +14,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { cn } from "./ui/utils";
 import { useAnalyzeResult } from "../lib/api";
-import type { ImportSourceType } from "../lib/types";
+import type { ImportSourceType, PackageImportSummary } from "../lib/types";
 
 const isInternalPackage = (pkgName: string) => {
   return (
@@ -30,6 +30,7 @@ interface PackageListViewProps {
     importName: string,
     sourceType: ImportSourceType,
   ) => void;
+  onVisiblePackagesChange?: (packages: PackageImportSummary[]) => void;
 }
 
 interface VisibilityToggleButtonProps {
@@ -62,7 +63,10 @@ function VisibilityToggleButton({
   );
 }
 
-export function PackageListView({ onSelectImport }: PackageListViewProps) {
+export function PackageListView({
+  onSelectImport,
+  onVisiblePackagesChange,
+}: PackageListViewProps) {
   const { data, isLoading, error } = useAnalyzeResult();
   const [sortBy, setSortBy] = useState<"name" | "count">("name");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
@@ -144,6 +148,10 @@ export function PackageListView({ onSelectImport }: PackageListViewProps) {
         }),
     [filter, packages, showExternal, showInternal, sortBy, sortOrder],
   );
+
+  useEffect(() => {
+    onVisiblePackagesChange?.(sortedAndFilteredPackages);
+  }, [onVisiblePackagesChange, sortedAndFilteredPackages]);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4">
@@ -232,7 +240,7 @@ export function PackageListView({ onSelectImport }: PackageListViewProps) {
       )}
 
       {/* Loading, Error, and Zero States */}
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto">
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-3">
         {isLoading ? (
           <div className="flex h-32 items-center justify-center rounded-lg border text-sm text-muted-foreground">
             Scanning modules...
@@ -276,13 +284,10 @@ export function PackageListView({ onSelectImport }: PackageListViewProps) {
                       <ChevronRight className="size-4 text-muted-foreground shrink-0" />
                     )}
                     <Package className="size-4 text-muted-foreground shrink-0" />
-                    <div className="flex flex-1 items-center gap-2 min-w-0">
-                      <span className="text-sm truncate">{pkg.name}</span>
-                      <span className="rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
-                        {pkg.type}
-                      </span>
+                    <div className="flex min-w-0 flex-1 items-center">
+                      <span className="truncate text-sm">{pkg.name}</span>
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <div className="ml-auto flex items-center gap-3 text-xs text-muted-foreground">
                       <div className="flex items-center gap-1">
                         <Download className="size-3" />
                         <span>{pkg.totalCount}</span>
@@ -291,6 +296,9 @@ export function PackageListView({ onSelectImport }: PackageListViewProps) {
                         <FileCode className="size-3" />
                         <span>{pkg.totalModules}</span>
                       </div>
+                      <span className="rounded-full border px-2 py-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">
+                        {pkg.type === "external" ? "EXT" : "INT"}
+                      </span>
                     </div>
                   </button>
 
