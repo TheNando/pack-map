@@ -1,10 +1,11 @@
-import { useCallback } from "react";
-import ReactFlow, {
-  Background,
-  Controls,
-  ConnectionLineType,
-  MarkerType,
-} from "reactflow";
+// import { useCallback } from "react";
+// import ReactFlow, {
+//   Background,
+//   Controls,
+//   ConnectionLineType,
+//   MarkerType,
+// } from "reactflow";
+import { MarkerType } from "reactflow";
 import type { Edge, Node } from "reactflow";
 import "reactflow/dist/style.css";
 import { Package } from "lucide-react";
@@ -421,50 +422,62 @@ interface ComponentGraphViewProps {
 export function ComponentGraphView({
   selectedPackage,
 }: ComponentGraphViewProps) {
-  const graphData = mockGraphData[selectedPackage];
+  void selectedPackage;
+  void mockGraphData;
 
-  const onInit = useCallback((instance: any) => {
-    instance.fitView({ padding: 0.2 });
-  }, []);
+  // const graphData = mockGraphData[selectedPackage];
 
-  if (!graphData) {
-    return (
-      <div className="flex items-center justify-center h-full text-muted-foreground">
-        <div className="text-center space-y-2">
-          <Package className="size-12 mx-auto opacity-20" />
-          <p className="text-sm">Select a package from the list view</p>
-        </div>
-      </div>
-    );
-  }
+  // const onInit = useCallback((instance: any) => {
+  //   instance.fitView({ padding: 0.2 });
+  // }, []);
+
+  // if (!graphData) {
+  //   return (
+  //     <div className="flex items-center justify-center h-full text-muted-foreground">
+  //       <div className="text-center space-y-2">
+  //         <Package className="size-12 mx-auto opacity-20" />
+  //         <p className="text-sm">Select a package from the list view</p>
+  //       </div>
+  //     </div>
+  //   );
+  // }
+
+  // return (
+  //   <div className="flex flex-col h-full">
+  //     <div className="border-b pb-4 mb-4">
+  //       <div className="flex gap-4 text-xs">
+  //         <div className="flex items-center gap-2">
+  //           <div className="w-3 h-3 rounded-sm bg-primary/10 border border-primary" />
+  //           <span className="text-muted-foreground">Component</span>
+  //         </div>
+  //         <div className="flex items-center gap-2">
+  //           <div className="w-3 h-3 rounded-sm bg-destructive/10 border-2 border-destructive" />
+  //           <span className="text-muted-foreground">Package Import</span>
+  //         </div>
+  //       </div>
+  //     </div>
+  //
+  //     <div className="flex-1 border rounded-lg overflow-hidden bg-muted/20">
+  //       <ReactFlow
+  //         nodes={graphData.nodes}
+  //         edges={graphData.edges}
+  //         onInit={onInit}
+  //         connectionLineType={ConnectionLineType.SmoothStep}
+  //         fitView
+  //         attributionPosition="bottom-left"
+  //       >
+  //         <Background />
+  //         <Controls />
+  //       </ReactFlow>
+  //     </div>
+  //   </div>
+  // );
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="border-b pb-4 mb-4">
-        <div className="flex gap-4 text-xs">
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-sm bg-primary/10 border border-primary" />
-            <span className="text-muted-foreground">Component</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-sm bg-destructive/10 border-2 border-destructive" />
-            <span className="text-muted-foreground">Package Import</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="flex-1 border rounded-lg overflow-hidden bg-muted/20">
-        <ReactFlow
-          nodes={graphData.nodes}
-          edges={graphData.edges}
-          onInit={onInit}
-          connectionLineType={ConnectionLineType.SmoothStep}
-          fitView
-          attributionPosition="bottom-left"
-        >
-          <Background />
-          <Controls />
-        </ReactFlow>
+    <div className="flex items-center justify-center h-full text-muted-foreground">
+      <div className="text-center space-y-2">
+        <Package className="size-12 mx-auto opacity-20" />
+        <p className="text-sm">In development</p>
       </div>
     </div>
   );
