@@ -17,13 +17,56 @@ import { useAnalyzeResult } from "../lib/api";
 import { useAppSettings } from "../lib/settings";
 import type { ImportSourceType, PackageImportSummary } from "../lib/types";
 
-const isInternalPackage = (pkgName: string) => {
-  return (
-    pkgName.startsWith("./") ||
-    pkgName.startsWith("../") ||
-    pkgName.startsWith("src/")
-  );
+type PackageListFilters = {
+  filter: string;
+  showExternal: boolean;
+  showInternal: boolean;
+  sortBy: "name" | "count";
+  sortOrder: "asc" | "desc";
 };
+
+export function getVisiblePackages(
+  packages: PackageImportSummary[],
+  { filter, showExternal, showInternal, sortBy, sortOrder }: PackageListFilters,
+) {
+  return packages
+    .filter((pkg) => {
+      if (pkg.type === "internal" && !showInternal) return false;
+      if (pkg.type === "external" && !showExternal) return false;
+      return true;
+    })
+    .map((pkg) => ({
+      ...pkg,
+      imports: pkg.imports
+        .filter(
+          (imp) =>
+            pkg.name.toLowerCase().includes(filter.toLowerCase()) ||
+            pkg.type.toLowerCase().includes(filter.toLowerCase()) ||
+            imp.name.toLowerCase().includes(filter.toLowerCase()),
+        )
+        .sort((a, b) => {
+          const comparison =
+            sortBy === "name"
+              ? a.name.localeCompare(b.name)
+              : a.count - b.count;
+
+          return sortOrder === "asc" ? comparison : -comparison;
+        }),
+    }))
+    .filter((pkg) => pkg.imports.length > 0)
+    .sort((a, b) => {
+      const comparison =
+        sortBy === "name"
+          ? a.name.localeCompare(b.name)
+          : a.totalCount - b.totalCount;
+
+      if (comparison !== 0) {
+        return sortOrder === "asc" ? comparison : -comparison;
+      }
+
+      return a.name.localeCompare(b.name);
+    });
+}
 
 interface PackageListViewProps {
   onSelectImport?: (
@@ -112,44 +155,13 @@ export function PackageListView({
 
   const sortedAndFilteredPackages = useMemo(
     () =>
-      packages
-        .filter((pkg) => {
-          const isInternal = isInternalPackage(pkg.name);
-          if (isInternal && !showInternal) return false;
-          if (!isInternal && !showExternal) return false;
-          return true;
-        })
-        .map((pkg) => ({
-          ...pkg,
-          imports: pkg.imports
-            .filter(
-              (imp) =>
-                pkg.name.toLowerCase().includes(filter.toLowerCase()) ||
-                pkg.type.toLowerCase().includes(filter.toLowerCase()) ||
-                imp.name.toLowerCase().includes(filter.toLowerCase()),
-            )
-            .sort((a, b) => {
-              const comparison =
-                sortBy === "name"
-                  ? a.name.localeCompare(b.name)
-                  : a.count - b.count;
-
-              return sortOrder === "asc" ? comparison : -comparison;
-            }),
-        }))
-        .filter((pkg) => pkg.imports.length > 0)
-        .sort((a, b) => {
-          const comparison =
-            sortBy === "name"
-              ? a.name.localeCompare(b.name)
-              : a.totalCount - b.totalCount;
-
-          if (comparison !== 0) {
-            return sortOrder === "asc" ? comparison : -comparison;
-          }
-
-          return a.name.localeCompare(b.name);
-        }),
+      getVisiblePackages(packages, {
+        filter,
+        showExternal,
+        showInternal,
+        sortBy,
+        sortOrder,
+      }),
     [filter, packages, showExternal, showInternal, sortBy, sortOrder],
   );
 
