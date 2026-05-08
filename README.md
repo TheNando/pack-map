@@ -1,18 +1,35 @@
 # Pack Map
 
-Pack Map is a small Bun + React application for analyzing package imports in a TypeScript codebase and presenting the results as an interactive import map.
+Pack Map is a Bun-powered CLI web app that scans the folder it is launched from, caches the discovered module/file structure, indexes imports, and serves a browser UI for exploring the results.
 
 ## What it does
 
-When Pack Map starts, it scans every directory listed in the root `config.json` `src` array for `.ts` and `.tsx` files, extracts imports from the configured `packages` list, and exposes the results in a browser UI.
+When Pack Map starts, it:
 
-The UI displays those imports as a nested tree:
+1. loads global defaults and per-project overrides from `~/.config/pack-map/settings.db`,
+2. scans the current working directory for matching modules,
+3. caches the file/folder structure using relative paths,
+4. indexes external imports and internal relative imports separately,
+5. serves the client UI and analysis API from a single Bun process.
 
-1. package
-2. imported member
-3. files that reference that member
+## Configuration
 
-## Getting started
+Pack Map stores settings in a centralized SQLite database at
+`~/.config/pack-map/settings.db`. Global defaults are seeded automatically, and
+project-specific overrides are keyed by the absolute folder path of the scanned
+directory.
+
+The main scan settings are:
+
+- `include`: glob patterns for module files to scan
+- `exclude`: path fragments to skip while scanning
+
+The default seeded values are:
+
+- `include`: `*.ts`, `*.tsx`
+- `exclude`: `/node_modules/`, `/dist/`
+
+## Development
 
 Install dependencies:
 
@@ -20,42 +37,42 @@ Install dependencies:
 bun install
 ```
 
-Pack Map is configured through the root `config.json` file.
-
-- `src`: an array of directories to scan recursively for `.ts` and `.tsx` files
-- `packages`: an array of package names to include in the import analysis
-
-Copy the `config.example.json` to `config.json`. Edit `config.json` it with the source directories and packages you want to analyze. Example:
-
-```json
-{
-  "src": ["./src"],
-  "packages": ["react", "jotai", "@tanstack/react-query"]
-}
-```
-
-Then run the development server:
+Run the dev server:
 
 ```bash
 bun run dev
 ```
 
-Then open the local URL printed by Bun in your terminal.
+## Production
 
-## Production run
-
-Start the app in production mode:
+Run the app with runtime bundling:
 
 ```bash
 bun run start
 ```
 
-## Build
-
-Create a production build:
+Flags:
 
 ```bash
-bun run build
+bun run start -- --port 4000 --open --watch
+```
+
+- `--port`: choose the server port
+- `--open`: open the app in your default browser after startup
+- `--watch`: re-scan the project as files change and push updates live to the browser
+
+## Standalone CLI build
+
+Build a standalone executable with Bun:
+
+```bash
+bun run build:cli
+```
+
+Then run the generated binary from the project directory you want to analyze:
+
+```bash
+./dist/pack-map --open --watch
 ```
 
 ## Tech stack
@@ -64,4 +81,3 @@ bun run build
 - [React](https://react.dev)
 - [TanStack Query](https://tanstack.com/query)
 - [Tailwind CSS](https://tailwindcss.com)
-- [DaisyUI](https://daisyui.com)

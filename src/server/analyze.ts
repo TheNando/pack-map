@@ -1,17 +1,85 @@
-import { mapImports } from "./parse";
-import { getTypeScriptFiles } from "./files";
+import type {
+  AnalyzeResult,
+  ImportSourceType,
+  ModuleReferenceMap,
+  PackageImportSummary,
+} from "../shared/analyze";
+import { getModuleScanCache } from "./files";
+import { createEmptyImportMap, mapImportsForModule } from "./parse";
+import type { AppConfig } from "./utils";
 
-/** Analyze the list TypeScript files for imports */
-export async function analyze() {
-  const files = await getTypeScriptFiles();
-  const importMap: Record<string, Record<string, string[]>> = {};
+const SOURCE_TYPE_ORDER: Record<ImportSourceType, number> = {
+  external: 0,
+  internal: 1,
+};
 
-  for (const filename of files) {
-    const file = Bun.file(filename);
-    const content = await file.text();
+function buildPackageSummaries(
+  type: ImportSourceType,
+  importsByModule: ModuleReferenceMap,
+) {
+  return Object.entries(importsByModule).map<PackageImportSummary>(
+    ([name, imports]) => {
+      const importSummaries = Object.entries(imports)
+        .map(([importName, modules]) => ({
+          name: importName,
+          count: modules.length,
+        }))
+        .sort(
+          (left, right) =>
+            right.count - left.count || left.name.localeCompare(right.name),
+        );
 
-    mapImports(content, filename, importMap);
+      const uniqueModulePaths = new Set(
+        Object.values(imports)
+          .flat()
+          .map((module) => module.path),
+      );
+
+      return {
+        name,
+        type,
+        totalCount: importSummaries.length,
+        totalModules: uniqueModulePaths.size,
+        imports: importSummaries,
+      };
+    },
+  );
+}
+
+export async function analyze(
+  rootDir = process.cwd(),
+  appConfig?: AppConfig,
+  options?: { watchEnabled?: boolean },
+): Promise<AnalyzeResult> {
+  const cache = await getModuleScanCache(rootDir, appConfig);
+  const importMap = createEmptyImportMap();
+
+  for (const module of cache.modules) {
+    const content = await Bun.file(module.absolutePath).text();
+    mapImportsForModule(content, module, cache, importMap);
   }
 
-  return importMap;
+  const packages = [
+    ...buildPackageSummaries("external", importMap.external),
+    ...buildPackageSummaries("internal", importMap.internal),
+  ].sort(
+    (left, right) =>
+      SOURCE_TYPE_ORDER[left.type] - SOURCE_TYPE_ORDER[right.type] ||
+      left.name.localeCompare(right.name),
+  );
+
+  return {
+    meta: {
+      rootDir,
+      updatedAt: new Date().toISOString(),
+      watchEnabled: options?.watchEnabled ?? false,
+    },
+    fileStructure: {
+      include: cache.include,
+      moduleCount: cache.modules.length,
+      folderCount: cache.modulesByFolder.size,
+    },
+    imports: importMap,
+    packages,
+  };
 }

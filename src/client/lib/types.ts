@@ -1,11 +1,26 @@
-export type AnalyzeResponse = { result: AnalyzeResult };
-
-export type AnalyzeResult = Record<string, Record<string, string[]>>;
+export type {
+  AnalyzeResponse,
+  AnalyzeResult,
+  ImportSourceType,
+  ModuleReference,
+  ModuleReferenceMap,
+  PackageImportSummary,
+} from "../../shared/analyze";
+export type {
+  AppConfig,
+  AppSettingsResponse,
+  ProjectUiState,
+  ResolvedAppConfig,
+  SortDirection,
+  SortKey,
+  ThemeMode,
+  UpdateAppSettingsRequest,
+} from "../../shared/settings";
+export {
+  DEFAULT_APP_CONFIG,
+  DEFAULT_PROJECT_UI_STATE,
+} from "../../shared/settings";
 
 export type FilteredMemberEntry = [string, string[]];
 
 export type FilteredPackageEntry = [string, FilteredMemberEntry[]];
-
-export type SortDirection = "asc" | "desc";
-
-export type SortKey = "name" | "count";
