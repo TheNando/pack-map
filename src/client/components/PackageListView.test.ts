@@ -17,6 +17,16 @@ const packages: PackageImportSummary[] = [
     totalModules: 1,
     imports: [{ name: "useMemo", count: 1 }],
   },
+  {
+    name: "@mui/material",
+    type: "external",
+    totalCount: 2,
+    totalModules: 1,
+    imports: [
+      { name: "Button", count: 1 },
+      { name: "doodle-ui-theme", count: 1 },
+    ],
+  },
 ];
 
 describe("getVisiblePackages", () => {
@@ -29,7 +39,7 @@ describe("getVisiblePackages", () => {
         sortBy: "name",
         sortOrder: "asc",
       }).map((pkg) => pkg.name),
-    ).toEqual(["react"]);
+    ).toEqual(["@mui/material", "react"]);
   });
 
   test("shows internal packages when internal visibility is enabled", () => {
@@ -41,6 +51,34 @@ describe("getVisiblePackages", () => {
         sortBy: "name",
         sortOrder: "asc",
       }).map((pkg) => pkg.name),
-    ).toEqual(["cmd/ui/src/views/Explore/Explore.utils", "react"]);
+    ).toEqual([
+      "@mui/material",
+      "cmd/ui/src/views/Explore/Explore.utils",
+      "react",
+    ]);
+  });
+
+  test("supports plain-text filtering against package and import names", () => {
+    expect(
+      getVisiblePackages(packages, {
+        filter: "button",
+        showExternal: true,
+        showInternal: true,
+        sortBy: "name",
+        sortOrder: "asc",
+      }).map((pkg) => pkg.name),
+    ).toEqual(["@mui/material"]);
+  });
+
+  test("supports regex filtering with slash-delimited expressions", () => {
+    expect(
+      getVisiblePackages(packages, {
+        filter: "/@mui|doodle-ui/i",
+        showExternal: true,
+        showInternal: true,
+        sortBy: "name",
+        sortOrder: "asc",
+      }).map((pkg) => pkg.name),
+    ).toEqual(["@mui/material"]);
   });
 });

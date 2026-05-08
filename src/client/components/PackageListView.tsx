@@ -25,10 +25,50 @@ type PackageListFilters = {
   sortOrder: "asc" | "desc";
 };
 
+function parseRegexFilter(filter: string) {
+  const match = filter.match(/^\/(.+)\/([a-z]*)$/i);
+
+  if (!match) {
+    return null;
+  }
+
+  const [, pattern, flags] = match;
+
+  if (pattern === undefined) {
+    return null;
+  }
+
+  try {
+    return new RegExp(pattern, flags);
+  } catch {
+    return null;
+  }
+}
+
+function createFilterMatcher(filter: string) {
+  const normalizedFilter = filter.trim();
+
+  if (!normalizedFilter) {
+    return () => true;
+  }
+
+  const regex = parseRegexFilter(normalizedFilter);
+
+  if (regex) {
+    return (value: string) => regex.test(value);
+  }
+
+  const lowercaseFilter = normalizedFilter.toLowerCase();
+
+  return (value: string) => value.toLowerCase().includes(lowercaseFilter);
+}
+
 export function getVisiblePackages(
   packages: PackageImportSummary[],
   { filter, showExternal, showInternal, sortBy, sortOrder }: PackageListFilters,
 ) {
+  const matchesFilter = createFilterMatcher(filter);
+
   return packages
     .filter((pkg) => {
       if (pkg.type === "internal" && !showInternal) return false;
@@ -40,9 +80,9 @@ export function getVisiblePackages(
       imports: pkg.imports
         .filter(
           (imp) =>
-            pkg.name.toLowerCase().includes(filter.toLowerCase()) ||
-            pkg.type.toLowerCase().includes(filter.toLowerCase()) ||
-            imp.name.toLowerCase().includes(filter.toLowerCase()),
+            matchesFilter(pkg.name) ||
+            matchesFilter(pkg.type) ||
+            matchesFilter(imp.name),
         )
         .sort((a, b) => {
           const comparison =
@@ -237,6 +277,9 @@ export function PackageListView({
               onChange={(e) => updateUiState({ filter: e.target.value })}
               className="h-8"
             />
+            <span className="text-xs text-muted-foreground">
+              Plain text search or regex with slashes, e.g. /@pack-A|my-import/i
+            </span>
           </div>
 
           <div className="flex flex-col gap-2">
