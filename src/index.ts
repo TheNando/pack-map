@@ -4,6 +4,7 @@ import { watch as watchFileSystem, type FSWatcher } from "node:fs";
 import { serve } from "bun";
 import client from "./client/index.html";
 import { analyze } from "./server/analyze";
+import { createAnalysisCoordinator } from "./server/analysisCoordinator";
 import {
   getBrowserOpenCommand,
   getCliHelpText,
@@ -51,14 +52,28 @@ let watchers: FSWatcher[] = [];
 let isRefreshing = false;
 let refreshQueued = false;
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+const analysis = createAnalysisCoordinator(async () => {
+  console.log(`🔎 Scanning project from ${executionDirectory}`);
 
-console.log(`🔎 Scanning project from ${executionDirectory}`);
+  const result = await analyze(executionDirectory, undefined, {
+    watchEnabled: cliOptions.watch,
+  });
 
-let analysisResult = await analyze(executionDirectory, undefined, {
-  watchEnabled: cliOptions.watch,
+  console.log(
+    `📦 Cached ${result.fileStructure.moduleCount} modules across ${result.fileStructure.folderCount} folders`,
+  );
+  console.log(`🧭 Indexed ${result.packages.length} import groups`);
+
+  return result;
 });
 
 function broadcastRefresh() {
+  const analysisResult = analysis.currentResult;
+
+  if (!analysisResult) {
+    return;
+  }
+
   const refreshMessage = JSON.stringify({
     type: "analysis-refresh",
     rootDir: analysisResult.meta.rootDir,
@@ -109,9 +124,10 @@ async function refreshAnalysis(reason: string) {
 
   try {
     console.log(`🔄 Re-scanning project after ${reason}`);
-    analysisResult = await analyze(executionDirectory, undefined, {
+    const analysisResult = await analyze(executionDirectory, undefined, {
       watchEnabled: cliOptions.watch,
     });
+    analysis.setCurrentResult(analysisResult);
     console.log(`✅ Analysis refreshed at ${analysisResult.meta.updatedAt}`);
     broadcastRefresh();
 
@@ -156,7 +172,14 @@ function startServer(options: ServerOptions) {
         routes: {
           "/api/analyze": {
             async GET() {
-              return Response.json({ result: analysisResult });
+              try {
+                return Response.json({ result: await analysis.getResult() });
+              } catch (error) {
+                console.error("❌ Failed to complete initial analysis", error);
+                return new Response("Failed to analyze project", {
+                  status: 500,
+                });
+              }
             },
           },
 
@@ -181,6 +204,13 @@ function startServer(options: ServerOptions) {
         websocket: {
           open(ws) {
             liveClients.add(ws);
+
+            const analysisResult = analysis.currentResult;
+
+            if (!analysisResult) {
+              return;
+            }
+
             ws.send(
               JSON.stringify({
                 type: "connected",
@@ -214,11 +244,6 @@ function startServer(options: ServerOptions) {
   throw new Error("Unable to find an available port.");
 }
 
-console.log(
-  `📦 Cached ${analysisResult.fileStructure.moduleCount} modules across ${analysisResult.fileStructure.folderCount} folders`,
-);
-console.log(`🧭 Indexed ${analysisResult.packages.length} import groups`);
-
 const server = startServer({ requestedPort: cliOptions.port });
 
 console.log(`🚀 Pack Map running at ${server.url}`);
@@ -227,9 +252,18 @@ if (cliOptions.open) {
   openBrowser(server.url.href);
 }
 
-if (cliOptions.watch) {
-  await rebuildWatchers();
-  console.log("👀 Watch mode enabled");
+try {
+  await analysis.start();
+
+  if (cliOptions.watch) {
+    await rebuildWatchers();
+    console.log("👀 Watch mode enabled");
+  }
+} catch (error) {
+  console.error("❌ Failed initial analysis", error);
+  closeLiveClients();
+  closeWatchers();
+  process.exit(1);
 }
 
 process.on("SIGINT", () => {
