@@ -72,6 +72,7 @@ function TreeNodeComponent({ node, level, rootDir }: TreeNodeComponentProps) {
         className="flex items-center gap-2 px-3 py-1.5 hover:bg-accent/50 transition-colors cursor-pointer group"
         style={{ paddingLeft: `${level * 12 + 12}px` }}
       >
+        <span aria-hidden="true" className="size-1 shrink-0" />
         <FileCode className="size-4 text-primary shrink-0" />
         <span className="text-sm group-hover:text-primary group-hover:underline">
           {node.name}
