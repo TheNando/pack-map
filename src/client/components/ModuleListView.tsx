@@ -143,8 +143,8 @@ export function ModuleListView({
   const fileTree = buildFileTree(filteredModules);
 
   return (
-    <div className="flex flex-col gap-4 h-full">
-      <div className="flex flex-col gap-2">
+    <div className="flex h-full min-h-0 flex-col gap-4">
+      <div className="flex shrink-0 flex-col gap-2">
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium">
             {filteredModules.length} module
@@ -159,7 +159,7 @@ export function ModuleListView({
         />
       </div>
 
-      <div className="flex-1 overflow-y-auto border rounded-lg bg-muted/20">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border bg-muted/20">
         {isLoading ? (
           <div className="flex items-center justify-center h-32 text-muted-foreground text-sm">
             Loading modules...

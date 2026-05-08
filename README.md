@@ -6,7 +6,7 @@ Pack Map is a Bun-powered CLI web app that scans the folder it is launched from,
 
 When Pack Map starts, it:
 
-1. reads the root `config.json` `include` array,
+1. loads global defaults and per-project overrides from `~/.config/pack-map/settings.db`,
 2. scans the current working directory for matching modules,
 3. caches the file/folder structure using relative paths,
 4. indexes external imports and internal relative imports separately,
@@ -14,19 +14,20 @@ When Pack Map starts, it:
 
 ## Configuration
 
-Pack Map uses the root `config.json` file. The main fields are:
+Pack Map stores settings in a centralized SQLite database at
+`~/.config/pack-map/settings.db`. Global defaults are seeded automatically, and
+project-specific overrides are keyed by the absolute folder path of the scanned
+directory.
+
+The main scan settings are:
 
 - `include`: glob patterns for module files to scan
 - `exclude`: path fragments to skip while scanning
 
-Example:
+The default seeded values are:
 
-```json
-{
-  "include": ["*.ts", "*.tsx"],
-  "exclude": ["/node_modules/"]
-}
-```
+- `include`: `*.ts`, `*.tsx`
+- `exclude`: `/node_modules/`, `/dist/`
 
 ## Development
 

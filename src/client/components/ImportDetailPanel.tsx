@@ -19,8 +19,9 @@ export function ImportDetailPanel({
   onClose,
 }: ImportDetailPanelProps) {
   return (
-    <div className="h-full flex flex-col border-l bg-background">
-      <div className="flex items-center justify-between px-4 py-3 border-b">
+    <div className="flex h-svh min-h-0 flex-col overflow-hidden border-l bg-background">
+      {/* Selected Import Header */}
+      <div className="flex shrink-0 items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2">
           <FileCode className="size-5 text-primary" />
           <div>
@@ -38,8 +39,11 @@ export function ImportDetailPanel({
         </Button>
       </div>
 
-      <Tabs defaultValue="modules" className="flex-1 flex flex-col px-4 pt-4">
-        <TabsList className="mb-4 self-start">
+      <Tabs
+        defaultValue="modules"
+        className="flex min-h-0 flex-1 flex-col px-4 pt-4"
+      >
+        <TabsList className="mb-4 shrink-0 self-start">
           <TabsTrigger value="modules">
             <FileCode className="size-4" />
             Modules
@@ -50,8 +54,11 @@ export function ImportDetailPanel({
           </TabsTrigger>
         </TabsList>
 
-        <div className="flex-1 overflow-hidden pb-4">
-          <TabsContent value="modules" className="h-full mt-0">
+        <div className="flex min-h-0 flex-1 overflow-hidden pb-4">
+          <TabsContent
+            value="modules"
+            className="mt-0 flex h-full min-h-0 flex-col"
+          >
             <ModuleListView
               sourceType={sourceType}
               packageName={packageName}
@@ -59,7 +66,10 @@ export function ImportDetailPanel({
             />
           </TabsContent>
 
-          <TabsContent value="graph" className="h-full mt-0">
+          <TabsContent
+            value="graph"
+            className="mt-0 flex h-full min-h-0 flex-col"
+          >
             <ComponentGraphView selectedPackage={packageName} />
           </TabsContent>
         </div>

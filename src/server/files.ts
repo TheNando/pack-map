@@ -148,7 +148,7 @@ export async function getModuleScanCache(
   rootDir = process.cwd(),
   appConfig?: AppConfig,
 ) {
-  const config = appConfig ?? (await getAppConfig());
+  const config = appConfig ?? (await getAppConfig(rootDir));
   return buildModuleScanCache(rootDir, config);
 }
 

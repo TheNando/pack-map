@@ -11,6 +11,8 @@ import {
   parseCliArgs,
 } from "./server/cli";
 import { getModuleScanCache, getWatchDirectories } from "./server/files";
+import { getAppSettings, saveProjectSettings } from "./server/settings";
+import type { UpdateAppSettingsRequest } from "./shared/settings";
 
 type LiveClient = {
   close(): void;
@@ -157,6 +159,13 @@ function queueRefresh(reason: string) {
   }, 200);
 }
 
+function hasConfigChanged(
+  previous: Awaited<ReturnType<typeof getAppSettings>>,
+  next: Awaited<ReturnType<typeof getAppSettings>>,
+) {
+  return JSON.stringify(previous.config) !== JSON.stringify(next.config);
+}
+
 function startServer(options: ServerOptions) {
   const requestedPort =
     options.requestedPort ?? Number(process.env.PORT ?? 3000);
@@ -177,6 +186,49 @@ function startServer(options: ServerOptions) {
               } catch (error) {
                 console.error("❌ Failed to complete initial analysis", error);
                 return new Response("Failed to analyze project", {
+                  status: 500,
+                });
+              }
+            },
+          },
+
+          "/api/settings": {
+            async GET() {
+              try {
+                return Response.json(await getAppSettings(executionDirectory));
+              } catch (error) {
+                console.error("❌ Failed to load settings", error);
+                return new Response("Failed to load settings", {
+                  status: 500,
+                });
+              }
+            },
+
+            async PUT(req) {
+              try {
+                const body = (await req.json()) as UpdateAppSettingsRequest;
+
+                if (typeof body !== "object" || body === null) {
+                  return new Response("Invalid settings payload", {
+                    status: 400,
+                  });
+                }
+
+                const previousSettings =
+                  await getAppSettings(executionDirectory);
+                const nextSettings = await saveProjectSettings(
+                  executionDirectory,
+                  body,
+                );
+
+                if (hasConfigChanged(previousSettings, nextSettings)) {
+                  await refreshAnalysis("settings change");
+                }
+
+                return Response.json(nextSettings);
+              } catch (error) {
+                console.error("❌ Failed to save settings", error);
+                return new Response("Failed to save settings", {
                   status: 500,
                 });
               }
@@ -221,6 +273,9 @@ function startServer(options: ServerOptions) {
           },
           close(ws) {
             liveClients.delete(ws);
+          },
+          message() {
+            // The client only listens for server-pushed events right now.
           },
         },
 

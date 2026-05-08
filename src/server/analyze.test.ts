@@ -3,10 +3,14 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { analyze } from "./analyze";
+import { closeSettingsDatabase, saveProjectSettings } from "./settings";
 
 const tempDirectories: string[] = [];
 
 afterEach(async () => {
+  closeSettingsDatabase();
+  delete process.env.PACK_MAP_CONFIG_DIR;
+  delete process.env.PACK_MAP_SETTINGS_DB_PATH;
   await Promise.all(
     tempDirectories
       .splice(0)
@@ -101,5 +105,25 @@ describe("analyze", () => {
       totalModules: 1,
       imports: [{ name: "Button", count: 1 }],
     });
+  });
+
+  test("loads project config from the centralized settings database", async () => {
+    const rootDir = await createFixtureProject();
+
+    process.env.PACK_MAP_CONFIG_DIR = join(rootDir, ".test-config");
+    await saveProjectSettings(rootDir, {
+      config: {
+        include: ["*.js"],
+        exclude: ["/node_modules/", "/dist/"],
+      },
+    });
+
+    const result = await analyze(rootDir);
+
+    expect(result.fileStructure.include).toEqual(["*.js"]);
+    expect(result.fileStructure.moduleCount).toBe(1);
+    expect(result.imports.external["left-pad"]?.neverUsed?.[0]?.path).toBe(
+      "src/ignored.js",
+    );
   });
 });

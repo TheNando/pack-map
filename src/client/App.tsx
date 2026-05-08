@@ -10,10 +10,9 @@ import {
   Wifi,
   WifiOff,
 } from "lucide-react";
-import { useTheme } from "next-themes";
 import { PackageListView } from "./components/PackageListView";
 import { ImportDetailPanel } from "./components/ImportDetailPanel";
-import { ThemeProvider } from "./components/ThemeProvider";
+import { ThemeProvider, useTheme } from "./components/ThemeProvider";
 import { Button } from "./components/ui/button";
 import { cn } from "./components/ui/utils";
 import type { ImportSourceType, PackageImportSummary } from "./lib/types";
@@ -22,6 +21,7 @@ import {
   useAnalyzeResult,
   type LiveConnectionStatus,
 } from "./lib/api";
+import { SettingsProvider } from "./lib/settings";
 import {
   buildImportMapCsv,
   buildPackageViewCsv,
@@ -283,10 +283,12 @@ function AppContent() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AnalyzeProvider>
-        <AppContent />
-      </AnalyzeProvider>
-    </ThemeProvider>
+    <SettingsProvider>
+      <ThemeProvider>
+        <AnalyzeProvider>
+          <AppContent />
+        </AnalyzeProvider>
+      </ThemeProvider>
+    </SettingsProvider>
   );
 }

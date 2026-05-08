@@ -14,6 +14,7 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { cn } from "./ui/utils";
 import { useAnalyzeResult } from "../lib/api";
+import { useAppSettings } from "../lib/settings";
 import type { ImportSourceType, PackageImportSummary } from "../lib/types";
 
 const isInternalPackage = (pkgName: string) => {
@@ -68,19 +69,22 @@ export function PackageListView({
   onVisiblePackagesChange,
 }: PackageListViewProps) {
   const { data, isLoading, error } = useAnalyzeResult();
-  const [sortBy, setSortBy] = useState<"name" | "count">("name");
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
-  const [filter, setFilter] = useState("");
-  const [showFilterPanel, setShowFilterPanel] = useState(false);
-  const [showInternal, setShowInternal] = useState(false);
-  const [showExternal, setShowExternal] = useState(true);
   const [expandedPackages, setExpandedPackages] = useState<Set<string>>(
     new Set(),
   );
   const packageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const lastViewedPackageKeyRef = useRef<string | null>(null);
+  const { uiState, updateUiState } = useAppSettings();
 
   const packages = data?.result.packages ?? [];
+  const {
+    filter,
+    showExternal,
+    showFilterPanel,
+    showInternal,
+    sortBy,
+    sortOrder,
+  } = uiState;
 
   useEffect(() => {
     if (!lastViewedPackageKeyRef.current) {
@@ -163,7 +167,7 @@ export function PackageListView({
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => setShowFilterPanel(!showFilterPanel)}
+          onClick={() => updateUiState({ showFilterPanel: !showFilterPanel })}
           className={cn("h-8 w-8", showFilterPanel && "bg-accent")}
         >
           <Filter className="size-4" />
@@ -177,7 +181,7 @@ export function PackageListView({
             <span className="text-sm text-muted-foreground">Sort By</span>
             <div className="flex gap-1 bg-muted rounded-lg p-0.5">
               <button
-                onClick={() => setSortBy("name")}
+                onClick={() => updateUiState({ sortBy: "name" })}
                 className={cn(
                   "px-3 py-1 text-sm rounded-md transition-colors",
                   sortBy === "name"
@@ -188,7 +192,7 @@ export function PackageListView({
                 Name
               </button>
               <button
-                onClick={() => setSortBy("count")}
+                onClick={() => updateUiState({ sortBy: "count" })}
                 className={cn(
                   "px-3 py-1 text-sm rounded-md transition-colors",
                   sortBy === "count"
@@ -202,7 +206,11 @@ export function PackageListView({
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setSortOrder(sortOrder === "asc" ? "desc" : "asc")}
+              onClick={() =>
+                updateUiState({
+                  sortOrder: sortOrder === "asc" ? "desc" : "asc",
+                })
+              }
               className="h-8 w-8"
             >
               <ArrowUpDown className="size-4" />
@@ -214,7 +222,7 @@ export function PackageListView({
             <Input
               placeholder="Filter by package or import"
               value={filter}
-              onChange={(e) => setFilter(e.target.value)}
+              onChange={(e) => updateUiState({ filter: e.target.value })}
               className="h-8"
             />
           </div>
@@ -227,12 +235,16 @@ export function PackageListView({
               <VisibilityToggleButton
                 label="External"
                 pressed={showExternal}
-                onPressedChange={() => setShowExternal((current) => !current)}
+                onPressedChange={() =>
+                  updateUiState({ showExternal: !showExternal })
+                }
               />
               <VisibilityToggleButton
                 label="Internal"
                 pressed={showInternal}
-                onPressedChange={() => setShowInternal((current) => !current)}
+                onPressedChange={() =>
+                  updateUiState({ showInternal: !showInternal })
+                }
               />
             </div>
           </div>
