@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --hot src/index.ts",
+    "test": "bun test",
     "start": "NODE_ENV=production bun src/index.ts",
     "build": "bun run build.ts",
     "build:cli": "bun run build-cli.ts"

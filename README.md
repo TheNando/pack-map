@@ -43,6 +43,15 @@ Run the dev server:
 bun run dev
 ```
 
+Run the tests:
+
+```bash
+bun test
+```
+
+Contributor and AI-agent guidance (architecture, conventions, recipes) lives in
+[AGENTS.md](AGENTS.md) and [docs/](docs/README.md).
+
 ## Production
 
 Run the app with runtime bundling:
