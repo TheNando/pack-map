@@ -97,7 +97,7 @@ vendor/llms/               # third-party llms.txt snapshots (Bun, shadcn) — se
 Known bugs and planned fixes are tracked in [issues/](issues/README.md). If you fix one, set its `status: done`, add a `## Resolution`, update the index, and remove the matching gotcha below.
 
 
-- **No DB migrations.** `settings.ts` uses `CREATE TABLE IF NOT EXISTS`; adding a column won't reach existing users' databases without an `ALTER TABLE` step. See the recipe in [docs/recipes.md](docs/recipes.md#add-a-persisted-ui-state-field).
+- **New DB columns need a migration line.** `settings.ts` uses `CREATE TABLE IF NOT EXISTS`, which never adds columns to existing users' databases. Add the column to the `CREATE TABLE` *and* an `addColumnIfMissing(...)` call in `initializeSettingsDatabase`. See the recipe in [docs/recipes.md](docs/recipes.md#add-a-persisted-ui-state-field).
 - **Changing `config` (include/exclude) via `PUT /api/settings` triggers a full re-scan**; changing only `uiState` does not.
 - **Internal imports are keyed by resolved file path** (e.g. `src/lib/helper.ts`), external by specifier (e.g. `@mui/material`). Only specifiers starting with `.` are internal — tsconfig path aliases are treated as external.
 - **Import parsing is regex-based** (`parse.ts`), not an AST. It will also match `import` text inside strings/comments. Keep changes covered by `parse.test.ts`.

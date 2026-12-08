@@ -14,6 +14,8 @@ export type SortKey = "name" | "count";
 
 export type SortDirection = "asc" | "desc";
 
+export type ModuleViewMode = "tree" | "list";
+
 export interface ProjectUiState {
   theme: ThemeMode;
   sortBy: SortKey;
@@ -22,6 +24,7 @@ export interface ProjectUiState {
   showFilterPanel: boolean;
   showInternal: boolean;
   showExternal: boolean;
+  moduleViewMode: ModuleViewMode;
 }
 
 export interface AppSettingsResponse {
@@ -48,4 +51,5 @@ export const DEFAULT_PROJECT_UI_STATE: ProjectUiState = {
   showFilterPanel: false,
   showInternal: false,
   showExternal: true,
+  moduleViewMode: "tree",
 };

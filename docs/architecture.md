@@ -107,6 +107,7 @@ Invariants:
 - Tables:
   - `global_settings` — single row (`id = 1`), `include_json`, `exclude_json`. Seeded from `DEFAULT_APP_CONFIG` on first open.
   - `project_settings` — keyed by absolute `project_path`; nullable `include_json`/`exclude_json` (null = inherit global) and one column per `ProjectUiState` field (booleans as 0/1 integers, `filter` stored as `filter_text`).
+- Migrations: after the `CREATE TABLE IF NOT EXISTS` statements, `initializeSettingsDatabase` calls `addColumnIfMissing` for each column added after the original schema (currently `module_view_mode`). Each call checks `PRAGMA table_info` and only runs `ALTER TABLE … ADD COLUMN` when needed, so it is safe on every startup.
 - Read path: `getProjectSettingsRow` → `createProjectUiStateFromRow` (row → state, validating each enum/type and falling back to `DEFAULT_PROJECT_UI_STATE`).
 - Write path: `saveProjectSettings` merges the patch over current state, runs `normalizeProjectUiState`, and upserts the whole row. Only keys *present* in `update.config` overwrite config columns.
 - `saveGlobalSettings` exists but no route calls it.
@@ -118,6 +119,7 @@ Invariants:
 | Analysis result | TanStack Query `["analyze"]` via `AnalyzeProvider` | Server memory; refetched on WS refresh |
 | Settings + UI state | `["settings"]` query + local `uiState` in `SettingsProvider` | SQLite; PUT debounced 250 ms after change |
 | Theme | `uiState.theme` through `ThemeProvider` | SQLite (part of UI state) |
+| Module view (tree/list) | `uiState.moduleViewMode`, read in `ImportDetailPanel` | SQLite (part of UI state) |
 | Selected import, visible packages | `useState` in `AppContent` | none |
 | Expanded packages, module filter | `useState` in components | none |
 
@@ -132,7 +134,7 @@ changes back (`lastPersistedUiStateRef` avoids echo saves).
 
 - `App.tsx` — two-column layout: left (max-w-md) header + `PackageListView` + hover-expanding `AnalyzeStatusBar`; right `ImportDetailPanel` or an empty-state.
 - `PackageListView` — filter panel (sort by name/count, asc/desc, text or `/regex/flags` filter, external/internal toggles), collapsible package rows, member buttons. Reports the visible list upward for "Export → Current view".
-- `ImportDetailPanel` — tabs: `ModuleListView` (file tree of importing modules; files link to `vscode://file/<root>/<path>`) and the placeholder `ComponentGraphView`.
+- `ImportDetailPanel` — tabs: `ModuleListView` (importing modules as a file tree or a sorted list of full paths, switched by a persisted Tree/List toggle; an export button saves the filtered paths as `.txt`; files link to `vscode://file/<root>/<path>`) and the placeholder `ComponentGraphView`.
 - Export (`lib/export.ts`): "All loaded data" (`buildImportMapCsv`, one row per source/package/member/file) and "Current view" (`buildPackageViewCsv`).
 
 ## Builds

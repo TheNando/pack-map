@@ -28,6 +28,7 @@ type ProjectSettingsRow = {
   show_filter_panel: number | null;
   show_internal: number | null;
   show_external: number | null;
+  module_view_mode: string | null;
 };
 
 let settingsDatabase: Database | undefined;
@@ -86,6 +87,10 @@ function normalizeProjectUiState(uiState?: Partial<ProjectUiState>): ProjectUiSt
       typeof uiState?.showExternal === "boolean"
         ? uiState.showExternal
         : DEFAULT_PROJECT_UI_STATE.showExternal,
+    moduleViewMode:
+      uiState?.moduleViewMode === "list"
+        ? "list"
+        : DEFAULT_PROJECT_UI_STATE.moduleViewMode,
   };
 }
 
@@ -108,7 +113,26 @@ function createProjectUiStateFromRow(row?: ProjectSettingsRow): ProjectUiState {
       typeof row?.show_external === "number"
         ? row.show_external === 1
         : DEFAULT_PROJECT_UI_STATE.showExternal,
+    moduleViewMode:
+      row?.module_view_mode === "list"
+        ? "list"
+        : DEFAULT_PROJECT_UI_STATE.moduleViewMode,
   };
+}
+
+function addColumnIfMissing(
+  db: Database,
+  table: string,
+  column: string,
+  type: string,
+) {
+  const columns = db.query(`PRAGMA table_info(${table})`).all() as {
+    name: string;
+  }[];
+
+  if (!columns.some((existing) => existing.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  }
 }
 
 function initializeSettingsDatabase(db: Database) {
@@ -131,9 +155,14 @@ function initializeSettingsDatabase(db: Database) {
       show_filter_panel INTEGER,
       show_internal INTEGER,
       show_external INTEGER,
+      module_view_mode TEXT,
       updated_at TEXT NOT NULL
     );
   `);
+
+  // Migrations: CREATE TABLE IF NOT EXISTS never adds columns to an existing
+  // table, so every column added after the first release needs a line here.
+  addColumnIfMissing(db, "project_settings", "module_view_mode", "TEXT");
 
   const existingGlobalSettings = db
     .query(`SELECT include_json, exclude_json FROM global_settings WHERE id = 1`)
@@ -193,7 +222,8 @@ function getProjectSettingsRow(projectPath: string, db = getDatabase()) {
         filter_text,
         show_filter_panel,
         show_internal,
-        show_external
+        show_external,
+        module_view_mode
       FROM project_settings
       WHERE project_path = $project_path
     `)
@@ -306,6 +336,7 @@ export async function saveProjectSettings(
         show_filter_panel,
         show_internal,
         show_external,
+        module_view_mode,
         updated_at
       )
       VALUES (
@@ -319,6 +350,7 @@ export async function saveProjectSettings(
         $show_filter_panel,
         $show_internal,
         $show_external,
+        $module_view_mode,
         $updated_at
       )
       ON CONFLICT(project_path) DO UPDATE SET
@@ -331,6 +363,7 @@ export async function saveProjectSettings(
         show_filter_panel = excluded.show_filter_panel,
         show_internal = excluded.show_internal,
         show_external = excluded.show_external,
+        module_view_mode = excluded.module_view_mode,
         updated_at = excluded.updated_at
     `)
     .run({
@@ -344,6 +377,7 @@ export async function saveProjectSettings(
       show_filter_panel: nextUiState.showFilterPanel ? 1 : 0,
       show_internal: nextUiState.showInternal ? 1 : 0,
       show_external: nextUiState.showExternal ? 1 : 0,
+      module_view_mode: nextUiState.moduleViewMode,
       updated_at: new Date().toISOString(),
     });
 

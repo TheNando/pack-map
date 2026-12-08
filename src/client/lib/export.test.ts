@@ -1,9 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import {
   buildImportMapCsv,
+  buildModuleListExport,
   buildPackageViewCsv,
+  getModuleListExportFileName,
   hasImportMapData,
 } from "./export";
+import type { ModuleReference } from "./types";
+
+function moduleRef(path: string): ModuleReference {
+  const slash = path.lastIndexOf("/");
+  return {
+    path,
+    folder: slash === -1 ? "" : path.slice(0, slash),
+    fileName: slash === -1 ? path : path.slice(slash + 1),
+  };
+}
 
 describe("hasImportMapData", () => {
   test("returns false when both source maps are empty", () => {
@@ -135,6 +147,70 @@ describe("buildPackageViewCsv", () => {
         "Source Type,Package,Import,Import Count,Package Import Count,Package Module Count",
         'external,"@scope/pkg,ui","Button ""Primary""",7,1,2',
       ].join("\n"),
+    );
+  });
+});
+
+describe("buildModuleListExport", () => {
+  test("starts with the package and import, then sorted module paths", () => {
+    expect(
+      buildModuleListExport("react", "useState", [
+        moduleRef("src/client/lib/settings.tsx"),
+        moduleRef("src/client/App.tsx"),
+        moduleRef("src/client/lib/api.tsx"),
+      ]),
+    ).toBe(
+      [
+        "react: useState",
+        "src/client/App.tsx",
+        "src/client/lib/api.tsx",
+        "src/client/lib/settings.tsx",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("lists each module path once", () => {
+    expect(
+      buildModuleListExport("react", "default", [
+        moduleRef("src/App.tsx"),
+        moduleRef("src/App.tsx"),
+      ]),
+    ).toBe("react: default\nsrc/App.tsx\n");
+  });
+
+  test("returns only the header line when there are no modules", () => {
+    expect(buildModuleListExport("react", "useState", [])).toBe(
+      "react: useState\n",
+    );
+  });
+});
+
+describe("getModuleListExportFileName", () => {
+  test("joins package and import name", () => {
+    expect(getModuleListExportFileName("react", "useState")).toBe(
+      "react-useState-modules.txt",
+    );
+  });
+
+  test("replaces characters that are unsafe in file names", () => {
+    expect(
+      getModuleListExportFileName("@tanstack/react-query", "useQuery"),
+    ).toBe("tanstack-react-query-useQuery-modules.txt");
+    expect(getModuleListExportFileName("src/lib/helper.ts", "default")).toBe(
+      "src-lib-helper.ts-default-modules.txt",
+    );
+  });
+
+  test("names the special members", () => {
+    expect(getModuleListExportFileName("react", "*")).toBe(
+      "react-namespace-modules.txt",
+    );
+    expect(getModuleListExportFileName("./styles.css", "(side-effect)")).toBe(
+      "styles.css-side-effect-modules.txt",
+    );
+    expect(getModuleListExportFileName("./page", "(dynamic)")).toBe(
+      "page-dynamic-modules.txt",
     );
   });
 });

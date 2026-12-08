@@ -13,18 +13,15 @@ Example: a `showCounts: boolean` toggle that survives reloads.
    - `normalizeProjectUiState`: validate the incoming value, fall back to the default.
    - `createProjectUiStateFromRow`: map the column back (booleans are `0/1`).
    - `initializeSettingsDatabase`: add the column to `CREATE TABLE project_settings`.
-   - **Migration**: existing databases already have the table, so `CREATE TABLE IF NOT EXISTS` won't add the column. Add an idempotent step after the `CREATE TABLE`s, e.g.:
+   - **Migration**: existing databases already have the table, so `CREATE TABLE IF NOT EXISTS` won't add the column. Add a line to the migrations block after the `CREATE TABLE`s (it is idempotent and runs on every startup):
 
      ```ts
-     const columns = db.query(`PRAGMA table_info(project_settings)`).all() as { name: string }[];
-     if (!columns.some((column) => column.name === "show_counts")) {
-       db.exec(`ALTER TABLE project_settings ADD COLUMN show_counts INTEGER`);
-     }
+     addColumnIfMissing(db, "project_settings", "show_counts", "INTEGER");
      ```
 
    - `getProjectSettingsRow`: add the column to the `SELECT`.
    - `saveProjectSettings`: add it to the `INSERT` column list, `VALUES`, `ON CONFLICT … SET`, and the `.run({...})` params.
-3. **`src/server/settings.test.ts`** — extend the round-trip test's `uiState` and expected object.
+3. **`src/server/settings.test.ts`** — extend the round-trip test's `uiState` and expected object. Add the column to the expected values of the legacy-database migration test if it should be checked there.
 4. **`src/client/lib/types.ts`** — nothing to do unless you added a new exported type (then re-export it).
 5. **Client** — read with `const { uiState, updateUiState } = useAppSettings();` and write with `updateUiState({ showCounts: !uiState.showCounts })`. Saving and debouncing are automatic.
 

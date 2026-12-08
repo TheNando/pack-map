@@ -9,6 +9,7 @@ export type {
 export type {
   AppConfig,
   AppSettingsResponse,
+  ModuleViewMode,
   ProjectUiState,
   ResolvedAppConfig,
   SortDirection,

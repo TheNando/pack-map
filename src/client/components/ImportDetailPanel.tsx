@@ -3,6 +3,7 @@ import { Button } from "./ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./ui/tabs";
 import { ModuleListView } from "./ModuleListView";
 import { ComponentGraphView } from "./ComponentGraphView";
+import { useAppSettings } from "../lib/settings";
 import type { ImportSourceType } from "../lib/types";
 
 interface ImportDetailPanelProps {
@@ -18,6 +19,8 @@ export function ImportDetailPanel({
   sourceType,
   onClose,
 }: ImportDetailPanelProps) {
+  const { uiState, updateUiState } = useAppSettings();
+
   return (
     <div className="flex h-svh min-h-0 flex-col overflow-hidden border-l bg-background">
       {/* Selected Import Header */}
@@ -63,6 +66,10 @@ export function ImportDetailPanel({
               sourceType={sourceType}
               packageName={packageName}
               importName={importName}
+              viewMode={uiState.moduleViewMode}
+              onViewModeChange={(moduleViewMode) =>
+                updateUiState({ moduleViewMode })
+              }
             />
           </TabsContent>
 
